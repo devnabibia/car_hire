@@ -1,6 +1,6 @@
-import { FaArrowUpWideShort, FaMoneyBillWave } from "react-icons/fa6";
+import { FaMoneyBillWave } from "react-icons/fa6";
 import { Spinner } from "../../../../components/Loaders";
-import { CgArrowUp, CgArrowUpR } from "react-icons/cg";
+import { CgArrowUpR } from "react-icons/cg";
 
 const Revenue = () => {
   const data: any = [];
