@@ -25,6 +25,19 @@ The API listens on port 5000 by default. Health check: `GET /health`.
 
 Booking requests are pending until the vehicle owner or an admin confirms them. Date overlaps with pending or confirmed requests are rejected. Prices are calculated on the server using the vehicle's stored daily hire rate.
 
+## M-Pesa (Daraja STK Push)
+
+The API supports customer-initiated STK Push for bookings after a vehicle owner confirms the booking. Configure these Render environment variables (or local .env values):
+
+- MPESA_ENV=sandbox (switch to production only after Safaricom production approval)
+- MPESA_CONSUMER_KEY and MPESA_CONSUMER_SECRET from the Daraja developer portal
+- MPESA_SHORTCODE and MPESA_PASSKEY for the configured Lipa Na M-Pesa shortcode
+- MPESA_CALLBACK_URL: public HTTPS URL ending in /api/payments/mpesa/callback
+
+The customer enters a Kenyan mobile number on a confirmed booking. The API starts the STK Push, then waits for Safaricom's callback before marking the booking paid. Callback processing checks the expected amount and receipt number and is idempotent for already-paid bookings. A pending prompt cannot be restarted until Safaricom reports its result. Do not expose Daraja secrets in frontend variables or commit them to Git.
+
+Sandbox test transactions are not real payments. Production requires Safaricom approval, valid production credentials, and a reachable HTTPS callback endpoint.
+
 ## First administrator and partner approval
 
 Create your first account through the normal registration screen, then promote that account once directly in MongoDB (replace the email with the intended administrator's email):
@@ -44,4 +57,4 @@ A Render Blueprint is provided at `render.yaml`. Set `MONGODB_URI`, `JWT_SECRET`
 
 ## Important limitations
 
-This initial API does not yet include payment gateway integration, email/SMS notifications, or automated expiry of abandoned pending requests. Do not collect or store card details in this API. Add a payment provider through its hosted/secure checkout flow before accepting online payments.
+Email/SMS notifications and automated expiry of abandoned pending requests are not yet included. Do not collect or store card details in this API.
