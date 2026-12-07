@@ -91,12 +91,49 @@ const bookingSchema = new mongoose.Schema({
   totalPrice: { type: Number, required: true, min: 0 },
   currency: { type: String, default: "KES" },
   status: { type: String, enum: ["pending", "confirmed", "cancelled", "completed"], default: "pending", index: true },
-  paymentStatus: { type: String, enum: ["unpaid", "pending", "paid", "refunded"], default: "unpaid" },
+  paymentStatus: { type: String, enum: ["unpaid", "pending", "paid", "failed", "refunded"], default: "unpaid" },
+  mpesaPhone: { type: String, default: "" },
+  mpesaCheckoutRequestId: { type: String, default: "", index: true },
+  mpesaMerchantRequestId: { type: String, default: "" },
+  mpesaReceiptNumber: { type: String, default: "" },
+  mpesaPaidAt: { type: Date, default: null },
+  mpesaResultDescription: { type: String, default: "" },
 }, { timestamps: true });
 
 const User = mongoose.model("User", userSchema);
 const Vehicle = mongoose.model("Vehicle", vehicleSchema);
 const Booking = mongoose.model("Booking", bookingSchema);
+
+const mpesaConfig = () => ({
+  environment: (process.env.MPESA_ENV || "sandbox").toLowerCase(),
+  consumerKey: process.env.MPESA_CONSUMER_KEY,
+  consumerSecret: process.env.MPESA_CONSUMER_SECRET,
+  shortcode: process.env.MPESA_SHORTCODE,
+  passkey: process.env.MPESA_PASSKEY,
+  callbackUrl: process.env.MPESA_CALLBACK_URL,
+});
+const mpesaBaseUrl = (environment) => environment === "production"
+  ? "https://api.safaricom.co.ke"
+  : "https://sandbox.safaricom.co.ke";
+const mpesaTimestamp = () => new Date(Date.now() + 3 * 60 * 60 * 1000)
+  .toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+const normalizeKenyanPhone = (value) => {
+  const digits = String(value || "").replace(/[\\s+()-]/g, "");
+  if (/^0[17]\\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
+  if (/^[17]\\d{8}$/.test(digits)) return `254${digits}`;
+  if (/^254[17]\\d{8}$/.test(digits)) return digits;
+  return null;
+};
+const getMpesaAccessToken = async (config) => {
+  const credentials = Buffer.from(`${config.consumerKey}:${config.consumerSecret}`).toString("base64");
+  const response = await fetch(`${mpesaBaseUrl(config.environment)}/oauth/v1/generate?grant_type=client_credentials`, {
+    headers: { Authorization: `Basic ${credentials}` },
+  });
+  const data = await response.json();
+  if (!response.ok || !data.access_token) throw new Error(data.errorMessage || "Could not authenticate with M-Pesa.");
+  return data.access_token;
+};
+
 
 const asyncHandler = (handler) => (req, res, next) =>
   Promise.resolve(handler(req, res, next)).catch(next);
@@ -383,6 +420,90 @@ app.post("/api/bookings", requireAuth, bookingLimiter, asyncHandler(async (req, 
     totalPrice: days * vehicle.hire_price,
   });
   res.status(201).json({ msg: "Booking request submitted. The vehicle owner will review it.", data: booking });
+}));
+
+
+app.post("/api/bookings/:id/payments/mpesa", requireAuth, bookingLimiter, asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid booking ID." });
+  const booking = await Booking.findOne({ _id: req.params.id, customer: req.user._id }).populate("vehicle", "vihicle_name");
+  if (!booking) return res.status(404).json({ msg: "Booking not found." });
+  if (booking.status !== "confirmed") return res.status(409).json({ msg: "The vehicle owner must confirm this booking before payment." });
+  if (booking.paymentStatus === "paid") return res.status(409).json({ msg: "This booking has already been paid." });
+  if (booking.paymentStatus === "pending") return res.status(409).json({ msg: "An M-Pesa payment request is already awaiting a response. Check your phone before trying again." });
+  const config = mpesaConfig();
+  if (!["sandbox", "production"].includes(config.environment) ||
+      !config.consumerKey || !config.consumerSecret || !config.shortcode || !config.passkey ||
+      !config.callbackUrl || !config.callbackUrl.startsWith("https://")) {
+    return res.status(503).json({ msg: "M-Pesa is not configured. Set the Daraja credentials and an HTTPS callback URL on the API." });
+  }
+  const phone = normalizeKenyanPhone(req.body?.phoneNumber);
+  if (!phone) return res.status(400).json({ msg: "Enter a valid Kenyan Safaricom number, for example 0712345678." });
+  const amount = Math.round(Number(booking.totalPrice));
+  if (!Number.isSafeInteger(amount) || amount < 1) return res.status(400).json({ msg: "This booking has an invalid payment amount." });
+  const timestamp = mpesaTimestamp();
+  const password = Buffer.from(`${config.shortcode}${config.passkey}${timestamp}`).toString("base64");
+  const accessToken = await getMpesaAccessToken(config);
+  const response = await fetch(`${mpesaBaseUrl(config.environment)}/mpesa/stkpush/v1/processrequest`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      BusinessShortCode: config.shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      TransactionType: "CustomerPayBillOnline",
+      Amount: amount,
+      PartyA: phone,
+      PartyB: config.shortcode,
+      PhoneNumber: phone,
+      CallBackURL: config.callbackUrl,
+      AccountReference: `CAR-${booking._id.toString().slice(-8).toUpperCase()}`,
+      TransactionDesc: "Car hire booking",
+    }),
+  });
+  const data = await response.json();
+  if (!response.ok || data.ResponseCode !== "0" || !data.CheckoutRequestID) {
+    return res.status(502).json({ msg: data.errorMessage || data.ResponseDescription || "Safaricom could not start the M-Pesa payment request." });
+  }
+  booking.paymentStatus = "pending";
+  booking.mpesaPhone = phone;
+  booking.mpesaCheckoutRequestId = data.CheckoutRequestID;
+  booking.mpesaMerchantRequestId = data.MerchantRequestID || "";
+  booking.mpesaResultDescription = "STK Push sent. Awaiting customer confirmation.";
+  await booking.save();
+  res.status(202).json({
+    msg: "M-Pesa prompt sent. Enter your M-Pesa PIN on your phone to complete payment.",
+    data: { bookingId: booking._id, paymentStatus: booking.paymentStatus, checkoutRequestId: data.CheckoutRequestID, customerMessage: data.CustomerMessage || "" },
+  });
+}));
+
+app.post("/api/payments/mpesa/callback", asyncHandler(async (req, res) => {
+  const callback = req.body?.Body?.stkCallback;
+  if (!callback?.CheckoutRequestID) return res.status(400).json({ ResultCode: 1, ResultDesc: "Invalid callback payload." });
+  const booking = await Booking.findOne({ mpesaCheckoutRequestId: callback.CheckoutRequestID });
+  if (!booking) return res.status(200).json({ ResultCode: 0, ResultDesc: "Callback acknowledged." });
+  if (booking.paymentStatus === "paid") return res.status(200).json({ ResultCode: 0, ResultDesc: "Payment already processed." });
+  const resultCode = Number(callback.ResultCode);
+  const metadata = callback.CallbackMetadata?.Item || [];
+  const readItem = (name) => metadata.find((item) => item.Name === name)?.Value;
+  if (resultCode === 0) {
+    const amount = Number(readItem("Amount"));
+    const receipt = String(readItem("MpesaReceiptNumber") || "");
+    const expectedAmount = Math.round(Number(booking.totalPrice));
+    if (amount !== expectedAmount || !receipt) {
+      booking.paymentStatus = "failed";
+      booking.mpesaResultDescription = "Payment callback did not match the expected booking amount or receipt.";
+    } else {
+      booking.paymentStatus = "paid";
+      booking.mpesaReceiptNumber = receipt;
+      booking.mpesaPaidAt = new Date();
+      booking.mpesaResultDescription = "Payment confirmed by Safaricom.";
+    }
+  } else {
+    booking.paymentStatus = "failed";
+    booking.mpesaResultDescription = String(callback.ResultDesc || "M-Pesa payment was not completed.").slice(0, 500);
+  }
+  await booking.save();
+  return res.status(200).json({ ResultCode: 0, ResultDesc: "Callback processed." });
 }));
 
 app.get("/api/bookings/received", requireAuth, asyncHandler(async (req, res) => {
