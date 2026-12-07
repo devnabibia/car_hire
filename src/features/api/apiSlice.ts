@@ -2,362 +2,149 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/dist/query/react";
 import { CarProps, PackagesProps } from "../../Types";
 import Cookies from "js-cookie";
 
-const baseUrl: string | undefined = import.meta.env.VITE_BASE_URL;
+const baseUrl: string = import.meta.env.VITE_BASE_URL || "http://localhost:5000/api";
+const authHeaders = () => ({ Authorization: `Bearer ${Cookies.get("token") || ""}` });
+
 export const apiSlice = createApi({
   reducerPath: "api",
-  baseQuery: fetchBaseQuery({ baseUrl: baseUrl }),
+  baseQuery: fetchBaseQuery({ baseUrl }),
+  tagTypes: ["Booking"],
   endpoints: (builder) => ({
-    //reigister user
+    // Authentication
     registerUser: builder.mutation({
-      query: (user) => ({
-        url: "/register",
-        method: "POST",
-        body: user,
-      }),
+      query: (user) => ({ url: "/register", method: "POST", body: user }),
     }),
-    //reigister user
     loginUser: builder.mutation({
-      query: (user) => ({
-        url: "/login",
-        method: "POST",
-        body: user,
-      }),
+      query: (user) => ({ url: "/login", method: "POST", body: user }),
     }),
-
-    //logout
-
     logoutUser: builder.mutation({
-      query: () => ({
-        url: "/logout",
-        method: "POST",
-      }),
+      query: () => ({ url: "/logout", method: "POST", headers: authHeaders() }),
     }),
-
-    //Get user by id
-
     getUserById: builder.query<any, any>({
-      query: (user_id) => ({
-        url: `user/${user_id}`,
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${Cookies.get("token")}`,
-        },
-      }),
+      query: (user_id) => ({ url: `user/${user_id}`, headers: authHeaders() }),
     }),
-
-    //suspend Account
-
     suspendAccount: builder.mutation<any, any>({
-      query: (args) => {
-        const { active, id } = args;
-
-        return {
-          url: `/suspend-account/${id}`,
-          method: "POST",
-          body: { active: active },
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
-    }),
-
-    //<ReturnValue, ArgumentType>
-    //get all users
-
-    getAllUsers: builder.query<
-      any,
-      { status: string; role: string; q: string; page: string; limit: string }
-    >({
-      query: (args) => {
-        const { status, q, role, page, limit } = args;
-      
-
-        return {
-          url: `/all-users?page=${page}&limit=${limit}&status=${status}&role=${role}&q=${q}`,
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
-    }),
-
-    //Remove user
-    removeUserById: builder.mutation<any, any>({
-      query: (user_id) => ({
-        url: `remove-user/${user_id}`,
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${Cookies.get("token")}`,
-        },
+      query: ({ active, id }) => ({
+        url: `/suspend-account/${id}`, method: "POST", body: { active }, headers: authHeaders(),
       }),
     }),
-
-    //get  vihicles by params
-    getVihiclesByParams: builder.query<
-      any,
-      {
-        car_name: string | null;
-        car_type: string | null;
-        transmission_type: string | null;
-        min_price: string | null;
-        max_price: string | null;
-        page: string | null;
-        limit: string | null;
-      }
-    >({
-      query: (arg) => {
-        const {
-          car_name,
-          car_type,
-          transmission_type,
-          min_price,
-          max_price,
-          page,
-          limit,
-        } = arg;
-
-        return {
-          url: `all-vihicles-by-params?car_name=${car_name}&car_type=${car_type}&transmission_type=${transmission_type}&min_price=${min_price}&max_price=${max_price}&page=${page}&limit=${limit}`,
-        };
-      },
+    getAllUsers: builder.query<any, { status: string; role: string; q: string; page: string; limit: string }>({
+      query: ({ status, q, role, page, limit }) => ({
+        url: `/all-users?page=${page}&limit=${limit}&status=${status}&role=${role}&q=${q}`,
+        headers: authHeaders(),
+      }),
+    }),
+    removeUserById: builder.mutation<any, any>({
+      query: (user_id) => ({ url: `remove-user/${user_id}`, method: "DELETE", headers: authHeaders() }),
     }),
 
-    //get vihicles by owner
-
+    // Vehicle catalogue
+    getVihiclesByParams: builder.query<any, {
+      car_name: string | null; car_type: string | null; transmission_type: string | null;
+      min_price: string | null; max_price: string | null; page: string | null; limit: string | null;
+    }>({
+      query: (arg) => {
+        const params = new URLSearchParams();
+        Object.entries(arg).forEach(([key, value]) => {
+          if (value !== null && value !== undefined && value !== "") params.set(key, value);
+        });
+        return { url: `all-vihicles-by-params?${params.toString()}` };
+      },
+    }),
     getVihiclesByOwner: builder.query<any, any>({
-      query: (ownerId) => `/all-vihicles-by-owner/${ownerId}`,
+      query: (ownerId) => ({ url: `/all-vihicles-by-owner/${ownerId}`, headers: authHeaders() }),
     }),
-
-    //get all  vihicles
     getVihicles: builder.query<any, { page: any }>({
-      query: (arg) => {
-        const { page } = arg;
-        return {
-          url: `all-vihicles?page=${page}`,
-        };
-      },
+      query: ({ page }) => `all-vihicles?page=${page}`,
     }),
-
-    //get all  vihicles  default
     getVihiclesDefault: builder.query<CarProps[], null>({
       query: () => "all-vihicles-default",
     }),
-
-    //get single by id
-    getVihicleById: builder.query({
-      query: (vihicleId) => `get-vihicle/${vihicleId}  `,
+    getVihicleById: builder.query<any, string | undefined>({
+      query: (vihicleId) => `get-vihicle/${vihicleId}`,
     }),
-    // add vihicle
     addNewVihicle: builder.mutation({
       query: (vihicle) => ({
-        url: "create-vihicle",
-        method: "POST",
-        body: vihicle,
-        formData: true,
-        headers: {
-          Authorization: `Bearer ${Cookies.get("token")}`,
-        },
+        url: "create-vihicle", method: "POST", body: vihicle,
+        headers: authHeaders(),
       }),
     }),
-    // update vihicle
     updateVihicle: builder.mutation({
-      query: (args) => {
-        const { id, body } = args;
-
-        return {
-          url: `/update-vihicle/${id}`,
-          method: "POST",
-          body: body,
-          formData: true,
-          headers: {
-            Authorization: ` Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+      query: ({ id, body }) => ({
+        url: `/update-vihicle/${id}`, method: "POST", body, headers: authHeaders(),
+      }),
     }),
-    // remove vihicle
-
     removeVihicle: builder.mutation({
-      query: (vihicleId) => ({
-        url: `delete-vihicle/${vihicleId}`,
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${Cookies.get("token")}`,
-        },
-      }),
+      query: (vihicleId) => ({ url: `delete-vihicle/${vihicleId}`, method: "POST", headers: authHeaders() }),
     }),
 
-    //subscribe to newsletter
+    // Newsletter and callback requests
     subscribe: builder.mutation({
-      query: (subscriber) => ({
-        url: "subscribe",
-        method: "POST",
-        body: subscriber,
-      }),
+      query: (subscriber) => ({ url: "subscribe", method: "POST", body: subscriber }),
     }),
-
-    //subscribe to newsletter
     unsubscribe: builder.mutation({
-      query: (args) => {
-        const { isActive, email } = args;
-        return {
-          url: "/unsubscribe",
-          method: "POST",
-          body: { isActive: isActive, email: email },
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+      query: ({ isActive, email }) => ({
+        url: "/unsubscribe", method: "POST", body: { isActive, email }, headers: authHeaders(),
+      }),
     }),
-    //get all newsletter subscriptions
-
-    getAllsubscriptions: builder.query<
-      any,
-      { status: string; q: string; page: string; limit: string }
-    >({
-      query: (args) => {
-        const { status, q, page, limit } = args;
-
-        return {
-          url: `/get-all-subscriptions?page=${page}&limit=${limit}&status=${status}&q=${q}`,
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+    getAllsubscriptions: builder.query<any, { status: string; q: string; page: string; limit: string }>({
+      query: ({ status, q, page, limit }) => ({
+        url: `/get-all-subscriptions?page=${page}&limit=${limit}&status=${status}&q=${q}`,
+        headers: authHeaders(),
+      }),
     }),
-
-    //create callBackRequest
-
     createRequestCallBack: builder.mutation<any, any>({
-      query: (rcq_body) => ({
-        url: "/request-callback",
-        body: rcq_body,
-        method: "POST",
+      query: (rcq_body) => ({ url: "/request-callback", body: rcq_body, method: "POST" }),
+    }),
+    getRequestCallBackById: builder.query<any, { page: string; limit: string; q: string; agent_id: string }>({
+      query: ({ agent_id, page, limit, q }) => ({
+        url: `/get-cbrequests?agent_id=${agent_id}&page=${page}&limit=${limit}&q=${q}`,
+        headers: authHeaders(),
+      }),
+    }),
+    getAllRequestCallBack: builder.query<any, { page: string; limit: string; q: string }>({
+      query: ({ page, limit, q }) => ({
+        url: `/get-all-cbrequests?page=${page}&limit=${limit}&q=${q}`,
+        headers: authHeaders(),
       }),
     }),
 
-    //get all callBack Requests
-
-    getRequestCallBackById: builder.query<
-      any,
-      { page: string; limit: string; q: string; agent_id: string }
-    >({
-      query: (args) => {
-        const { agent_id, page, limit, q } = args;
-
-        return {
-          url: `/get-cbrequests?agent_id=${agent_id}&page=${page}&limit=${limit}&q=${q}`,
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
-    }),
-
-    getAllRequestCallBack: builder.query<
-      any,
-      { page: string; limit: string; q: string }
-    >({
-      query: (args) => {
-        const { page, limit, q } = args;
-
-        return {
-          url: `/get-all-cbrequests?page=${page}&limit=${limit}&q=${q}`,
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
-    }),
-
-    //packages
-
+    // Packages
     getAllPackages: builder.query<PackagesProps, void>({
-      query: () => {
-        return {
-          url: "get-packages",
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+      query: () => ({ url: "get-packages", headers: authHeaders() }),
     }),
-
-    //update package
-
-    updatePackage: builder.mutation<
-      PackagesProps,
-      { body: PackagesProps; _id: string | undefined }
-    >({
-      query: (args) => {
-        const { body, _id } = args;
-
-   
-
-        return {
-          url: `/update-package/${_id}`,
-          method: "POST",
-          body: body,
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+    updatePackage: builder.mutation<PackagesProps, { body: PackagesProps; _id: string | undefined }>({
+      query: ({ body, _id }) => ({
+        url: `/update-package/${_id}`, method: "POST", body, headers: authHeaders(),
+      }),
     }),
-
-    //get package by ID
-
     getPackageById: builder.query<any, { id: string | undefined }>({
-      query: (args) => {
-        const { id } = args;
-        console.log("args", id);
-        return {
-          url: `get-package/${id}`,
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+      query: ({ id }) => ({ url: `get-package/${id}`, headers: authHeaders() }),
     }),
-
-    //remove package
-
-    removePackage: builder.mutation<PackagesProps, { _id: string|undefined }>({
-      query: (args) => {
-        const { _id } = args;
-
-        return {
-          url: `remove-package/${_id}`,
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+    removePackage: builder.mutation<PackagesProps, { _id: string | undefined }>({
+      query: ({ _id }) => ({ url: `remove-package/${_id}`, method: "POST", headers: authHeaders() }),
     }),
-
-    //add package
-
     createPackage: builder.mutation<PackagesProps, { body: PackagesProps }>({
-      query: (args) => {
-        const { body } = args;
+      query: ({ body }) => ({ url: "new-package", body, method: "POST", headers: authHeaders() }),
+    }),
 
-        console.log(body)
-
-        return {
-          url: "new-package",
-          body: body,
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${Cookies.get("token")}`,
-          },
-        };
-      },
+    // Rental bookings
+    createBooking: builder.mutation<any, {
+      vehicleId: string; startDate: string; endDate: string;
+      pickupLocation: string; returnLocation: string; notes?: string;
+    }>({
+      query: (body) => ({ url: "/bookings", method: "POST", body, headers: authHeaders() }),
+      invalidatesTags: ["Booking"],
+    }),
+    getMyBookings: builder.query<any, void>({
+      query: () => ({ url: "/bookings/mine", headers: authHeaders() }),
+      providesTags: ["Booking"],
+    }),
+    updateBookingStatus: builder.mutation<any, { id: string; status: "confirmed" | "cancelled" | "completed" }>({
+      query: ({ id, status }) => ({
+        url: `/bookings/${id}/status`, method: "PATCH", body: { status }, headers: authHeaders(),
+      }),
+      invalidatesTags: ["Booking"],
     }),
   }),
 });
@@ -388,5 +175,8 @@ export const {
   useUpdatePackageMutation,
   useGetPackageByIdQuery,
   useRemovePackageMutation,
-  useCreatePackageMutation
+  useCreatePackageMutation,
+  useCreateBookingMutation,
+  useGetMyBookingsQuery,
+  useUpdateBookingStatusMutation,
 } = apiSlice;
