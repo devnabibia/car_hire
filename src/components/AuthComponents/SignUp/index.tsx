@@ -25,7 +25,7 @@ const SignUp = () => {
   }
 
   if (isSuccess && data) {
-    toast.success("Account created successfully.");
+    toast.success(data?.data?.partnerStatus === "pending" ? "Partner account created. Awaiting approval." : "Account created successfully.");
     Cookies.set("token", data && data.token);
     Cookies.set("user_id", data && data._id);
 
@@ -61,7 +61,7 @@ const SignUp = () => {
             .min(3, "Must be 3 characters or more")
             .required("Required"),
           password: Yup.string()
-            .min(6, "Must be 6 characters or more")
+            .min(10, "Must be 10 characters or more")
             .required("Required"),
           confirmPassword: Yup.string().oneOf(
             [Yup.ref("password"), undefined],

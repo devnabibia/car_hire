@@ -1,12 +1,11 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router";
-
-import CarCarousel from "./CarCarousel";
-import CustomLink from "../../components/CustomLink";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import { FaAngleRight } from "react-icons/fa6";
 import { CiLocationOn, CiShoppingTag } from "react-icons/ci";
+import { GrShareOption } from "react-icons/gr";
+
+import CarCarousel from "./CarCarousel";
 import Main from "../../components/Layouts/Main";
-import { useLocation } from "react-router-dom";
 import SingleRide from "../../components/Portfolio/SingleRide";
 import {
   useGetVihicleByIdQuery,
@@ -14,209 +13,196 @@ import {
 } from "../../features/api/apiSlice";
 import { CardSkeleton, Spinner } from "../../components/Loaders";
 import VihicleAgent from "../../components/VihicleAgent";
-import { GrShareOption } from "react-icons/gr";
+import BookingRequest from "../../components/BookingRequest";
+
+const getErrorMessage = (error: any): string => {
+  if (!error) return "";
+  if ("error" in error && error.error) return String(error.error);
+  const message = error?.data?.msg ?? error?.data?.message;
+  return message ? String(message) : "Something went wrong while loading this vehicle.";
+};
 
 const CarDetails = () => {
-  const router = useParams();
-  const { pathname } = useLocation();
-  const { data, error, isLoading } = useGetVihiclesDefaultQuery(null);
+  const { Id } = useParams();
   const {
-    data: vihicle,
-    error: vihicleError,
-    isLoading: isVihicleLoading,
-  } = useGetVihicleByIdQuery(router.Id);
+    data: similarData,
+    isLoading: isSimilarLoading,
+  } = useGetVihiclesDefaultQuery(null);
+  const {
+    data: vehicleResponse,
+    error: vehicleError,
+    isLoading: isVehicleLoading,
+  } = useGetVihicleByIdQuery(Id, { skip: !Id });
 
-  var errorMsg = "";
-  if (error) {
-    if ("status" in error) {
-      "error" in error
-        ? (errorMsg = error.error)
-        : (errorMsg = JSON.parse(JSON.stringify(error.data)).msg);
+  const [isCopied, setIsCopied] = useState(false);
+  const vehicle = vehicleResponse?.data;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [Id]);
+
+  const features = useMemo(() => {
+    const rawFeatures = vehicle?.features;
+    if (Array.isArray(rawFeatures)) {
+      return rawFeatures.flatMap((feature: string) => feature.split(","))
+        .map((feature: string) => feature.trim())
+        .filter(Boolean);
     }
-  }
-  var vihicleErrMsg = "";
-  if (error) {
-    if ("status" in error) {
-      "error" in error
-        ? (vihicleErrMsg = error.error)
-        : (vihicleErrMsg = JSON.parse(JSON.stringify(error.data)).msg);
+    if (typeof rawFeatures === "string") {
+      return rawFeatures.split(",").map((feature: string) => feature.trim()).filter(Boolean);
     }
-  }
+    return [];
+  }, [vehicle?.features]);
 
-  const [isCopied, setIsCopied] = useState<boolean>(false);
+  const similarVehicles = (similarData ?? [])
+    .filter((item: any) =>
+      item._id !== vehicle?._id &&
+      (item.car_type === vehicle?.car_type || item.vihicle_type === vehicle?.vihicle_type)
+    )
+    .slice(0, 4);
 
-  //copies to clipboard
-  const copyLink = () => {
-    setIsCopied(true);
-    setTimeout(() => {
-      navigator.clipboard.writeText(window.location.href);
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setIsCopied(true);
+      window.setTimeout(() => setIsCopied(false), 1800);
+    } catch {
       setIsCopied(false);
-    }, 1500);
+    }
   };
 
-  //ensures content centered in the initial mount
-  useEffect(() => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  }, [pathname]);
-
   return (
-    <>
-      <Main>
-        {" "}
-        {error && !isLoading && (
-          <div className="py-56 mx-auto text-center ">{errorMsg}</div>
-        )}
-        {isLoading && (
-          <div className="py-56 flex items-center justify-center">
+    <Main>
+      <div className="mx-auto mt-24 max-w-7xl px-4">
+        <div className="my-5 flex items-center gap-3">
+          <a href="/" className="text-sm text-gray-600 hover:text-black">Home</a>
+          <FaAngleRight className="text-xs text-gray-400" />
+          <p className="min-w-0 flex-1 truncate text-left text-sm font-medium">
+            {vehicle?.vihicle_name ?? "Vehicle details"}
+          </p>
+          {vehicle && (
+            <button
+              type="button"
+              onClick={copyLink}
+              className="flex shrink-0 items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-slate-50"
+              aria-label="Copy vehicle page link"
+            >
+              <GrShareOption />
+              {isCopied ? "Link copied" : "Share"}
+            </button>
+          )}
+        </div>
+        <hr />
+
+        {isVehicleLoading && (
+          <div className="flex min-h-96 items-center justify-center">
             <Spinner color="black" />
           </div>
         )}
-        {data && !error && (
+
+        {!isVehicleLoading && vehicleError && (
+          <div className="my-24 rounded-lg border border-red-200 bg-red-50 p-8 text-center text-red-700">
+            {getErrorMessage(vehicleError)}
+          </div>
+        )}
+
+        {!isVehicleLoading && !vehicleError && !vehicle && (
+          <div className="my-24 rounded-lg border border-dashed p-10 text-center">
+            <h1 className="text-xl font-semibold">Vehicle not found</h1>
+            <p className="mt-2 text-gray-600">This listing may have been removed or is no longer available.</p>
+            <a href="/cars" className="mt-5 inline-block font-semibold text-primary hover:underline">Browse available vehicles</a>
+          </div>
+        )}
+
+        {vehicle && (
           <>
-            <div className="flex mt-[6.5rem]  max-w-7xl mx-auto">
-              <div className="flex flex-row mx-4 items-center gap-2 justify-between my-4  w-full  ">
-                <span>
-                  <FaAngleRight />
-                </span>
-
-                <p className="text-md w-full text-left">
-                  {vihicle?.data?.vihicle_name}
-                </p>
-                <div
-                  onClick={copyLink}
-                  className="flex items-center justify-center text-sm text-center border  rounded-lg   py-2 cursor-pointer w-full max-w-36   hover:bg-slate-100 "
-                >
-                  <span className="inline-block  pr-1.5 text-lg">
-                    <GrShareOption />
-                  </span>{" "}
-                  {!isCopied ? "Share" : "Link Copied!"}
-                </div>
+            <section className="mx-auto flex max-w-7xl flex-col justify-center gap-8 py-8 lg:flex-row">
+              <div className="min-w-0 flex-1">
+                <CarCarousel images={vehicle.vihicle_images ?? []} />
               </div>
-            </div>
-            <hr className="mb-2"></hr>
-            <section className="flex flex-col items-center md:mx-auto max-w-7xl   overflow-hidden justify-center md:flex-row">
-              <div className="flex flex-col  justify-center mx-4">
-                {vihicle && (
-                  <div className="flex items-center justify-center  flex-col lg:flex-row  max-w-7xl mx-auto w-full  mb-4  ">
-                    <div className=" h-full">
-                      {" "}
-                      <CarCarousel images={vihicle?.data?.vihicle_images} />
-                    </div>
-                    <div className="w-full h-full md:max-w-md ">
-                      <VihicleAgent
-                        owner_id={vihicle?.data.owner}
-                        vihicle={vihicle?.data}
-                      />
-                    </div>
-                  </div>
-                )}
-                {isVihicleLoading && (
-                  <div className="py-56 flex items-center justify-center">
-                    <Spinner color="black" />
-                  </div>
-                )}
-                {vihicleError && !isVihicleLoading && (
-                  <div className="py-56 mx-auto text-center ">
-                    {vihicleErrMsg}
-                  </div>
-                )}
-
-                <hr></hr>
-                <div className="flex flex-col md:flex-row  md:gap-32 gap-12  justify-between items-center mt-16 ">
-                  <div className="flex flex-col items-start gap-16  ">
-                    <div>
-                      {" "}
-                      <h1 className="font-semibold text-start mb-4">
-                        Features
-                      </h1>
-                      <div className="grid grid-flow-col gap-8 place-content-center text-left items-center grid-rows-2">
-                        {vihicle?.data?.features[0]
-                          .split(",")
-                          .map((feature: any, idx: any) => {
-                            return (
-                              <div className="flex flex-row gap-1  items-start justify-start">
-                                {" "}
-                                <CiShoppingTag /> <p key={idx}>
-                                  {feature}
-                                </p>{" "}
-                              </div>
-                            );
-                          })}
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-4">
-                      <h1 className="font-semibold">Location</h1>
-                      <div className="flex flex-row gap-1  items-center justify-center">
-                        {" "}
-                        <CiLocationOn /> <p>{vihicle?.data.location}</p>{" "}
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex flex-col gap-4 max-w-xl mx-4 md:mx-auto ">
-                      <h1 className="font-semibold text-left">
-                        About {`${vihicle?.data.vihicle_name}`}
-                      </h1>
-                      <p className="text-left">{vihicle?.data.description}</p>
-                    </div>
-                  </div>
-                </div>
-                <hr className="w-full md:mr-0 mr-4 mt-8"></hr>
+              <div className="w-full lg:max-w-md">
+                <VihicleAgent owner_id={vehicle.owner} vihicle={vehicle} />
+                <BookingRequest
+                  vehicleId={vehicle._id}
+                  vehicleName={vehicle.vihicle_name}
+                  dailyRate={vehicle.hire_price}
+                  badge={vehicle.badge}
+                />
               </div>
             </section>
-            {data?.length > 0 && (
-              <div className="mt-24">
-                <div className="flex flex-col items-center justify-center gap-2   ">
-                  <h2 className="text-center text-2xl  font-bold text-primary">
-                    Similar Vihicles
-                  </h2>
-                  <p className=" text-gray-950 ">
-                    People who viewed {vihicle?.vihicle_name} also consider
+
+            <section className="grid gap-10 border-t py-10 md:grid-cols-2">
+              <div className="space-y-8">
+                <div>
+                  <h2 className="mb-4 text-lg font-semibold">Vehicle features</h2>
+                  {features.length ? (
+                    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {features.map((feature: string, index: number) => (
+                        <li key={`${feature}-${index}`} className="flex items-center gap-2 text-sm text-gray-700">
+                          <CiShoppingTag className="shrink-0 text-lg" />
+                          {feature}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-gray-500">No features have been provided for this listing.</p>
+                  )}
+                </div>
+                <div>
+                  <h2 className="mb-3 text-lg font-semibold">Location</h2>
+                  <p className="flex items-center gap-2 text-gray-700">
+                    <CiLocationOn /> {vehicle.location || "Location not specified"}
                   </p>
-                  <div className="grid grid-flow-cols sm:grid-cols-2 md:grid-cols-4 gap-8  mt-16 pr-4   max-w-7xl w-full overflow-hidden ">
-                    {isLoading ? (
-                      <CardSkeleton skeletonList={3} />
-                    ) : (
-                      <>
-                        {" "}
-                        {data
-                          ?.filter(
-                            (vc: any) =>
-                              vc.car_type === vihicle?.data.car_type &&
-                              vc._id !== vihicle?.data._id
-                          )
-                          .slice(0, 4)
-                          .map((vihicle: any) => {
-                            return (
-                              <SingleRide
-                                _id={vihicle?._id}
-                                key={vihicle?._id}
-                                description={vihicle?.description}
-                                features={vihicle?.features}
-                                vihicle_images={vihicle?.vihicle_images}
-                                vihicle_type={vihicle?.vihicle_type}
-                                vihicle_name={vihicle?.vihicle_name}
-                                transmission_type={vihicle?.transmission_type}
-                                badge={vihicle?.badge}
-                                hire_price={vihicle?.hiire_price}
-                                no_of_passengers={vihicle?.no_of_passengers}
-                                fuel_consumption={vihicle?.fuel_consumption}
-                              />
-                            );
-                          })}
-                      </>
-                    )}
-                  </div>
                 </div>
               </div>
-            )}
+              <div>
+                <h2 className="mb-3 text-lg font-semibold">About {vehicle.vihicle_name}</h2>
+                <p className="whitespace-pre-line leading-7 text-gray-700">
+                  {vehicle.description || "The owner has not added a description yet."}
+                </p>
+              </div>
+            </section>
           </>
         )}
-      </Main>
-    </>
+      </div>
+
+      {vehicle && (
+        <section className="mx-auto mt-12 max-w-7xl px-4 pb-20">
+          <div className="mb-8">
+            <h2 className="text-2xl font-bold text-gray-950">Similar vehicles</h2>
+            <p className="mt-2 text-gray-600">Explore more vehicles you may be interested in.</p>
+          </div>
+          {isSimilarLoading ? (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <CardSkeleton skeletonList={4} />
+            </div>
+          ) : similarVehicles.length ? (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {similarVehicles.map((item: any) => (
+                <SingleRide
+                  key={item._id}
+                  _id={item._id}
+                  description={item.description}
+                  features={item.features}
+                  vihicle_images={item.vihicle_images}
+                  vihicle_type={item.vihicle_type}
+                  vihicle_name={item.vihicle_name}
+                  transmission_type={item.transmission_type}
+                  badge={item.badge}
+                  hire_price={item.hire_price ?? item.hiire_price}
+                  no_of_passengers={item.no_of_passengers}
+                  fuel_consumption={item.fuel_consumption}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-lg border border-dashed p-8 text-center text-gray-600">
+              There are no similar vehicles available right now.
+            </p>
+          )}
+        </section>
+      )}
+    </Main>
   );
 };
 

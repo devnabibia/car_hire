@@ -1,7 +1,5 @@
 import { useGetAllsubscriptionsQuery } from "../../../features/api/apiSlice";
 import { Spinner } from "../../../components/Loaders";
-import { AiOutlineReload } from "react-icons/ai";
-import useRtkErrors from "../../../CustomHooks/RtkErrors";
 import SubscriptionRow from "./SubscriptionRow";
 import PaginationFooter from "../PaginationFooter";
 import { useEffect, useState } from "react";
@@ -22,10 +20,6 @@ const Subscriptions = () => {
     limit: limit,
   });
 
-  const reloadPage = () => {
-    window.location.reload();
-  };
-
   useEffect(() => {
     data && setPageCount(Math.ceil(data?.data[0].tatalDocs / limit));
   }, [data]);
@@ -33,8 +27,6 @@ const Subscriptions = () => {
   const handlePageClick = (data: any) => {
     setPage(data.selected + 1);
   };
-
-  let errMsg = useRtkErrors(error);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setQ(e.target.value);

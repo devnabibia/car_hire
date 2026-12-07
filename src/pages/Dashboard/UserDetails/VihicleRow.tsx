@@ -2,7 +2,6 @@ import React from "react";
 import { FaEye } from "react-icons/fa6";
 import { Link } from "react-router-dom";
 import { CarProps } from "../../../Types";
-import { Button } from "react-scroll";
 
 const VihicleRow: React.FC<CarProps> = ({
   vihicle_image,

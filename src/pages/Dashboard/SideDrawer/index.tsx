@@ -1,16 +1,13 @@
 import { FaUserCircle } from "react-icons/fa";
 import Logo from "../../../components/Logo";
 import { SlArrowLeft } from "react-icons/sl";
-import { FaGear, FaMoneyBill, FaUserPlus } from "react-icons/fa6";
-import { IoCarSport, IoPeople } from "react-icons/io5";
 import { CiLogout } from "react-icons/ci";
 import { NavLink } from "react-router-dom";
 import { useContext } from "react";
 import { SideDrawerContext } from "../../../Context/DashboardContext";
-import { FcStatistics } from "react-icons/fc";
 import {
   useGetUserByIdQuery,
-  useLoginUserMutation,
+  useLogoutUserMutation,
 } from "../../../features/api/apiSlice";
 import Cookies from "js-cookie";
 import { Spinner } from "../../../components/Loaders";
@@ -18,11 +15,11 @@ import { NavItems } from "./SideDrawerNavItems";
 
 const SideDrawer = () => {
   const { show_sidebar, toggleSideBar }: any = useContext(SideDrawerContext);
-  const [logoutUser] = useLoginUserMutation();
+  const [logoutUser] = useLogoutUserMutation();
   const { data, isLoading } = useGetUserByIdQuery(Cookies.get("user_id"));
 
   const logout = () => {
-    logoutUser;
+    logoutUser(undefined);
     Cookies.remove("token");
   };
 

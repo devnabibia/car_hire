@@ -1,4 +1,3 @@
-import React from "react";
 import { AiOutlineReload } from "react-icons/ai";
 
 import ReactApexChart from "react-apexcharts";
