@@ -181,6 +181,7 @@ app.post("/api/register", authLimiter, asyncHandler(async (req, res) => {
     return res.status(400).json({ msg: "Name, valid email and a password of at least 10 characters are required." });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ msg: "Enter a valid email address." });
+  if (req.body.tnc !== true) return res.status(400).json({ msg: "You must accept the terms and conditions." });
   const normalizedEmail = email.toLowerCase().trim();
   if (await User.exists({ email: normalizedEmail })) return res.status(409).json({ msg: "An account with this email already exists." });
   const passwordHash = await bcrypt.hash(password, 12);
