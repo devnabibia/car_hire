@@ -68,6 +68,7 @@ const NavBar = () => {
                 );
               })}
               <NavLink to="/my-bookings" className="text-sm font-medium text-gray-700 transition hover:text-primary">My bookings</NavLink>
+              <NavLink to="/partner/bookings" className="text-sm font-medium text-gray-700 transition hover:text-primary">Manage bookings</NavLink>
             </ul>
           )}
           <div className=" hidden  md:flex gap-4 flex-col md:flex-row">
