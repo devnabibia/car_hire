@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { timingSafeEqual } from "node:crypto";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -477,6 +478,12 @@ app.post("/api/bookings/:id/payments/mpesa", requireAuth, bookingLimiter, asyncH
 }));
 
 app.post("/api/payments/mpesa/callback", asyncHandler(async (req, res) => {
+  const callbackSecret = process.env.MPESA_CALLBACK_SECRET || "";
+  const suppliedSecret = typeof req.query.token === "string" ? req.query.token : "";
+  if (!callbackSecret || Buffer.byteLength(callbackSecret) !== Buffer.byteLength(suppliedSecret) ||
+      !timingSafeEqual(Buffer.from(callbackSecret), Buffer.from(suppliedSecret))) {
+    return res.status(401).json({ ResultCode: 1, ResultDesc: "Callback authentication failed." });
+  }
   const callback = req.body?.Body?.stkCallback;
   if (!callback?.CheckoutRequestID) return res.status(400).json({ ResultCode: 1, ResultDesc: "Invalid callback payload." });
   const booking = await Booking.findOne({ mpesaCheckoutRequestId: callback.CheckoutRequestID });
