@@ -25,6 +25,19 @@ The API listens on port 5000 by default. Health check: `GET /health`.
 
 Booking requests are pending until the vehicle owner or an admin confirms them. Date overlaps with pending or confirmed requests are rejected. Prices are calculated on the server using the vehicle's stored daily hire rate.
 
+## First administrator and partner approval
+
+Create your first account through the normal registration screen, then promote that account once directly in MongoDB (replace the email with the intended administrator's email):
+
+```javascript
+db.users.updateOne(
+  { email: "admin@example.com" },
+  { $set: { role: "admin", active: true, partnerStatus: null } }
+)
+```
+
+Partner signups are stored with `role: "partner"` and `partnerStatus: "pending"`. An administrator can approve or reject an application with `PATCH /api/partners/:id/status` and a JSON body containing `{"status":"approved"}` or `{"status":"rejected"}`. Only approved partners can create vehicle listings.
+
 ## Deployment
 
 A Render Blueprint is provided at `render.yaml`. Set `MONGODB_URI`, `JWT_SECRET`, `CORS_ORIGIN`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the Render service environment. Cloudinary is used for durable vehicle image storage. Set the frontend's `VITE_BASE_URL` to the deployed API base ending in `/api`.
