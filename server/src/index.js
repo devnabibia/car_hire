@@ -171,7 +171,7 @@ app.get("/api/all-users", requireAuth, requireRole("admin"), asyncHandler(async 
   if (req.query.status === "active") filters.active = true;
   if (req.query.status === "suspended") filters.active = false;
   if (req.query.q) {
-    const escaped = String(req.query.q).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\app.get("/api/me", requireAuth, (req, res) => res.json({ data: publicUser(req.user) }));");
+    const escaped = String(req.query.q).replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
     filters.$or = [{ name: { $regex: escaped, $options: "i" } }, { email: { $regex: escaped, $options: "i" } }];
   }
   const [users, totalDocs] = await Promise.all([
