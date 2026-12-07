@@ -90,11 +90,12 @@ const BookingRequest = ({ vehicleId, vehicleName, dailyRate, badge }: BookingReq
         <div className="rounded-lg border border-green-200 bg-green-50 p-4">
           <h3 className="font-semibold text-green-900">Request submitted</h3>
           <p className="mt-1 text-sm text-green-800">
-            Your booking request is awaiting the vehicle owner's response. You can view it in your bookings once that section is enabled in your account.
+            Your booking request is awaiting the vehicle owner's response. You can track its status from your bookings page.
           </p>
+          <a href="/my-bookings" className="mt-3 inline-block text-sm font-semibold text-green-900 underline">View my bookings</a>
           <button
             type="button"
-            onClick={() => setSubmitted(false)}
+            onClick={() => setSubmitted(false)
             className="mt-3 text-sm font-semibold text-green-900 underline"
           >
             Make another request
