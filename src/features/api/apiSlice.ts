@@ -144,6 +144,12 @@ export const apiSlice = createApi({
       query: () => ({ url: "/bookings/received", headers: authHeaders() }),
       providesTags: ["Booking"],
     }),
+    initiateMpesaPayment: builder.mutation<any, { id: string; phoneNumber: string }>({
+      query: ({ id, phoneNumber }) => ({
+        url: `/bookings/${id}/payments/mpesa`, method: "POST", body: { phoneNumber }, headers: authHeaders(),
+      }),
+      invalidatesTags: ["Booking"],
+    }),
     updateBookingStatus: builder.mutation<any, { id: string; status: "confirmed" | "cancelled" | "completed" }>({
       query: ({ id, status }) => ({
         url: `/bookings/${id}/status`, method: "PATCH", body: { status }, headers: authHeaders(),
@@ -184,4 +190,5 @@ export const {
   useGetMyBookingsQuery,
   useGetOwnerBookingsQuery,
   useUpdateBookingStatusMutation,
+  useInitiateMpesaPaymentMutation,
 } = apiSlice;
