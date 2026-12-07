@@ -273,6 +273,16 @@ app.post("/api/bookings", requireAuth, bookingLimiter, asyncHandler(async (req, 
   res.status(201).json({ msg: "Booking request submitted. The vehicle owner will review it.", data: booking });
 }));
 
+app.get("/api/bookings/received", requireAuth, asyncHandler(async (req, res) => {
+  const ownedVehicles = await Vehicle.find(req.user.role === "admin" ? {} : { owner: req.user._id }).select("_id");
+  const vehicleIds = ownedVehicles.map((vehicle) => vehicle._id);
+  const bookings = await Booking.find({ vehicle: { $in: vehicleIds } })
+    .populate("vehicle", "vihicle_name vihicle_images location hire_price")
+    .populate("customer", "name email phone_number")
+    .sort({ createdAt: -1 });
+  res.json({ data: bookings });
+}));
+
 app.get("/api/bookings/mine", requireAuth, asyncHandler(async (req, res) => {
   const bookings = await Booking.find({ customer: req.user._id })
     .populate("vehicle", "vihicle_name vihicle_images location hire_price")
