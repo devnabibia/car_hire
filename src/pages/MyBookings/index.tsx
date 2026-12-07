@@ -1,10 +1,10 @@
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import Main from "../../components/Layouts/Main";
 import { Spinner } from "../../components/Loaders";
 import { AuthModalContext } from "../../Context/AuthModalToggleContext";
-import { useGetMyBookingsQuery, useUpdateBookingStatusMutation } from "../../features/api/apiSlice";
+import { useGetMyBookingsQuery, useUpdateBookingStatusMutation, useInitiateMpesaPaymentMutation } from "../../features/api/apiSlice";
 import useRtkErrors from "../../CustomHooks/RtkErrors";
 
 const formatDate = (value?: string) => value
@@ -22,10 +22,30 @@ const statusStyle: Record<string, string> = {
 
 const MyBookings = () => {
   const { toggleAuthModal }: any = useContext(AuthModalContext);
-  const { data, isLoading, error, refetch } = useGetMyBookingsQuery(undefined, { skip: !Cookies.get("token") });
+  const { data, isLoading, error, refetch } = useGetMyBookingsQuery(undefined, { skip: !Cookies.get("token"), pollingInterval: 10000 });
+  const [initiatePayment, { isLoading: isPaying }] = useInitiateMpesaPaymentMutation();
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [payingBookingId, setPayingBookingId] = useState("");
   const [updateStatus, { isLoading: isUpdating }] = useUpdateBookingStatusMutation();
   const errorMessage = useRtkErrors(error);
   const bookings = data?.data ?? [];
+
+  const payWithMpesa = async (id: string) => {
+    if (!phoneNumber.trim()) {
+      toast.error("Enter the Safaricom number that should receive the M-Pesa prompt.");
+      return;
+    }
+    setPayingBookingId(id);
+    try {
+      const result = await initiatePayment({ id, phoneNumber }).unwrap();
+      toast.success(result.msg || "M-Pesa prompt sent. Check your phone.");
+      refetch();
+    } catch (paymentError: any) {
+      toast.error(paymentError?.data?.msg || "Could not start the M-Pesa payment.");
+    } finally {
+      setPayingBookingId("");
+    }
+  };
 
   const cancelBooking = async (id: string) => {
     try {
@@ -83,7 +103,28 @@ const MyBookings = () => {
                   </p>
                   <p className="mt-1 text-sm text-gray-600">Pickup: {booking.pickupLocation} · Return: {booking.returnLocation}</p>
                   <p className="mt-2 font-semibold text-gray-950">{formatMoney(booking.totalPrice)}</p>
-                  <p className="mt-1 text-xs text-gray-500">Payment: {booking.paymentStatus || "unpaid"}</p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Payment: <span className="font-semibold capitalize">{booking.paymentStatus || "unpaid"}</span>
+                    {booking.mpesaReceiptNumber ? " · Receipt: " + booking.mpesaReceiptNumber : ""}
+                  </p>
+                  {booking.paymentStatus === "pending" && (
+                    <p className="mt-2 text-sm text-amber-700">M-Pesa prompt sent to {booking.mpesaPhone || "your phone"}. Complete it on your phone; this page checks for confirmation automatically.</p>
+                  )}
+                  {booking.paymentStatus === "failed" && (
+                    <p className="mt-2 text-sm text-red-700">{booking.mpesaResultDescription || "The M-Pesa payment was not completed. You can try again."}</p>
+                  )}
+                  {booking.status === "confirmed" && booking.paymentStatus !== "paid" && booking.paymentStatus !== "pending" && (
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input type="tel" inputMode="tel" autoComplete="tel" value={phoneNumber}
+                        onChange={(event) => setPhoneNumber(event.target.value)}
+                        placeholder="M-Pesa number (0712345678)" aria-label="M-Pesa phone number"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary sm:max-w-xs" />
+                      <button type="button" disabled={isPaying} onClick={() => payWithMpesa(booking._id)}
+                        className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-50">
+                        {isPaying && payingBookingId === booking._id ? "Sending prompt..." : "Pay with M-Pesa"}
+                      </button>
+                    </div>
+                  )}
                 </div>
                 {(booking.status === "pending" || booking.status === "confirmed") && (
                   <button
