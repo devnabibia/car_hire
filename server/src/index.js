@@ -5,6 +5,8 @@ import helmet from "helmet";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import multer from "multer";
+import { v2 as cloudinary } from "cloudinary";
 import { rateLimit } from "express-rate-limit";
 
 const app = express();
@@ -13,6 +15,22 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const MONGODB_URI = process.env.MONGODB_URI;
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
   .split(",").map((origin) => origin.trim()).filter(Boolean);
+
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+  secure: true,
+});
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 10 },
+  fileFilter: (_req, file, callback) => {
+    if (!file.mimetype.startsWith("image/")) return callback(new Error("Only image uploads are allowed."));
+    callback(null, true);
+  },
+});
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
   throw new Error("JWT_SECRET must be set and contain at least 32 characters.");
@@ -120,6 +138,35 @@ const requireRole = (...roles) => (req, res, next) => {
   if (!req.user || !roles.includes(req.user.role)) return res.status(403).json({ msg: "You do not have permission to perform this action." });
   next();
 };
+
+const parseList = (value) => Array.isArray(value)
+  ? value
+  : typeof value === "string" && value.trim()
+    ? value.split(",").map((item) => item.trim()).filter(Boolean)
+    : [];
+
+const normalizeVehicleFields = (body) => {
+  const fields = {};
+  for (const key of ["vihicle_name", "vihicle_type", "description", "transmission_type", "fuel_consumption", "location"]) {
+    if (body[key] !== undefined) fields[key] = body[key];
+  }
+  if (body.features !== undefined) fields.features = parseList(body.features);
+  if (body.hire_price !== undefined) fields.hire_price = Number(body.hire_price);
+  if (body.no_of_passengers !== undefined) fields.no_of_passengers = Number(body.no_of_passengers);
+  if (body.badge !== undefined) fields.badge = String(body.badge).toLowerCase() === "sale" ? "Sale" : "Hire";
+  return fields;
+};
+
+const uploadImage = (file) => new Promise((resolve, reject) => {
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+    return reject(new Error("Image storage is not configured. Add Cloudinary credentials to the API environment."));
+  }
+  const stream = cloudinary.uploader.upload_stream(
+    { folder: "car-hire/vehicles", resource_type: "image" },
+    (error, result) => error ? reject(error) : resolve(result.secure_url),
+  );
+  stream.end(file.buffer);
+});
 
 const vehicleOutput = (vehicle) => ({
   ...vehicle.toObject(),
@@ -255,6 +302,54 @@ app.get("/api/get-vihicle/:id", asyncHandler(async (req, res) => {
   res.json({ data: vehicleOutput(vehicle) });
 }));
 
+app.get("/api/all-vihicles-by-owner/:ownerId", requireAuth, asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.ownerId)) return res.status(400).json({ msg: "Invalid owner ID." });
+  if (req.user.role !== "admin" && req.user._id.toString() !== req.params.ownerId) {
+    return res.status(403).json({ msg: "You cannot view another owner's vehicles." });
+  }
+  const vehicles = await Vehicle.find({ owner: req.params.ownerId }).sort({ createdAt: -1 });
+  res.json(vehicles.map(vehicleOutput));
+}));
+
+app.post("/api/create-vihicle", requireAuth, upload.array("vihicle_images", 10), asyncHandler(async (req, res) => {
+  if (req.user.role !== "admin" && (req.user.role !== "partner" || req.user.partnerStatus !== "approved")) {
+    return res.status(403).json({ msg: "An approved partner account is required to list a vehicle." });
+  }
+  const fields = normalizeVehicleFields(req.body);
+  if (!fields.vihicle_name || !Number.isFinite(fields.hire_price) || fields.hire_price < 0) {
+    return res.status(400).json({ msg: "Vehicle name and a valid daily hire price are required." });
+  }
+  const files = req.files || [];
+  const images = files.length
+    ? await Promise.all(files.map(uploadImage))
+    : parseList(req.body.vihicle_images);
+  const vehicle = await Vehicle.create({ ...fields, vihicle_images: images, owner: req.user._id });
+  res.status(201).json({ msg: "Vehicle listing created.", data: vehicleOutput(vehicle) });
+}));
+
+app.post("/api/update-vihicle/:id", requireAuth, upload.array("vihicle_images", 10), asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid vehicle ID." });
+  const vehicle = await Vehicle.findById(req.params.id);
+  if (!vehicle) return res.status(404).json({ msg: "Vehicle not found." });
+  if (req.user.role !== "admin" && !vehicle.owner.equals(req.user._id)) return res.status(403).json({ msg: "You cannot update this vehicle." });
+  const fields = normalizeVehicleFields(req.body);
+  const files = req.files || [];
+  if (files.length) fields.vihicle_images = await Promise.all(files.map(uploadImage));
+  else if (req.body.vihicle_images !== undefined) fields.vihicle_images = parseList(req.body.vihicle_images);
+  Object.assign(vehicle, fields);
+  await vehicle.save();
+  res.json({ msg: "Vehicle listing updated.", data: vehicleOutput(vehicle) });
+}));
+
+app.post("/api/delete-vihicle/:id", requireAuth, asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid vehicle ID." });
+  const vehicle = await Vehicle.findById(req.params.id);
+  if (!vehicle) return res.status(404).json({ msg: "Vehicle not found." });
+  if (req.user.role !== "admin" && !vehicle.owner.equals(req.user._id)) return res.status(403).json({ msg: "You cannot delete this vehicle." });
+  await vehicle.deleteOne();
+  res.json({ msg: "Vehicle listing deleted." });
+}));
+
 app.post("/api/bookings", requireAuth, bookingLimiter, asyncHandler(async (req, res) => {
   const { vehicleId, startDate, endDate, pickupLocation, returnLocation, notes = "" } = req.body || {};
   if (!mongoose.isValidObjectId(vehicleId)) return res.status(400).json({ msg: "Select a valid vehicle." });
@@ -336,6 +431,10 @@ app.patch("/api/bookings/:id/status", requireAuth, asyncHandler(async (req, res)
 app.use((req, res) => res.status(404).json({ msg: `Route not found: ${req.method} ${req.path}` }));
 app.use((error, _req, res, _next) => {
   if (error?.message === "Origin not allowed by CORS") return res.status(403).json({ msg: error.message });
+  if (error?.code === "LIMIT_FILE_SIZE") return res.status(413).json({ msg: "Each image must be 5 MB or smaller." });
+  if (error?.code === "LIMIT_FILE_COUNT") return res.status(400).json({ msg: "You can upload up to 10 vehicle images." });
+  if (error?.message === "Only image uploads are allowed.") return res.status(400).json({ msg: error.message });
+  if (error?.message?.includes("Image storage is not configured")) return res.status(503).json({ msg: error.message });
   if (error?.code === 11000) return res.status(409).json({ msg: "An account with this email already exists." });
   if (error?.name === "ValidationError") return res.status(400).json({ msg: error.message });
   console.error(error);
