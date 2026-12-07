@@ -18,14 +18,14 @@ The API listens on port 5000 by default. Health check: `GET /health`.
 ## Implemented endpoints
 
 - `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`, `GET /api/user/:id`\n- `GET /api/all-users`, `POST /api/suspend-account/:id`, `DELETE /api/remove-user/:id` (admin-only)
-- `GET /api/all-vihicles-default`, `GET /api/all-vihicles-by-params`, `GET /api/all-vihicles`, `GET /api/get-vihicle/:id`
+- `GET /api/all-vihicles-default`, `GET /api/all-vihicles-by-params`, `GET /api/all-vihicles`, `GET /api/get-vihicle/:id`\n- `GET /api/all-vihicles-by-owner/:ownerId`, `POST /api/create-vihicle`, `POST /api/update-vihicle/:id`, `POST /api/delete-vihicle/:id`
 - `POST /api/bookings`, `GET /api/bookings/mine`, `GET /api/bookings/received`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id/status`
 
 Booking requests are pending until the vehicle owner or an admin confirms them. Date overlaps with pending or confirmed requests are rejected. Prices are calculated on the server using the vehicle's stored daily hire rate.
 
 ## Deployment
 
-A Render Blueprint is provided at `render.yaml`. Set `MONGODB_URI`, `JWT_SECRET`, and `CORS_ORIGIN` in the Render service environment. Set the frontend's `VITE_BASE_URL` to the deployed API base ending in `/api`.
+A Render Blueprint is provided at `render.yaml`. Set `MONGODB_URI`, `JWT_SECRET`, `CORS_ORIGIN`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the Render service environment. Cloudinary is used for durable vehicle image storage. Set the frontend's `VITE_BASE_URL` to the deployed API base ending in `/api`.
 
 ## Important limitations
 
