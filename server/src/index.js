@@ -149,7 +149,52 @@ app.post("/api/login", authLimiter, asyncHandler(async (req, res) => {
   return res.json({ msg: "Signed in successfully.", data: publicUser(user), token: createToken(user) });
 }));
 
+app.post("/api/logout", requireAuth, (_req, res) => res.json({ msg: "Signed out successfully." }));
+
 app.get("/api/me", requireAuth, (req, res) => res.json({ data: publicUser(req.user) }));
+
+app.get("/api/user/:id", requireAuth, asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid user ID." });
+  if (req.user.role !== "admin" && req.user._id.toString() !== req.params.id) {
+    return res.status(403).json({ msg: "You cannot view this account." });
+  }
+  const user = await User.findById(req.params.id);
+  if (!user) return res.status(404).json({ msg: "User not found." });
+  res.json({ data: publicUser(user) });
+}));
+
+app.get("/api/all-users", requireAuth, requireRole("admin"), asyncHandler(async (req, res) => {
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+  const filters = {};
+  if (req.query.role) filters.role = String(req.query.role);
+  if (req.query.status === "active") filters.active = true;
+  if (req.query.status === "suspended") filters.active = false;
+  if (req.query.q) {
+    const escaped = String(req.query.q).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\app.get("/api/me", requireAuth, (req, res) => res.json({ data: publicUser(req.user) }));");
+    filters.$or = [{ name: { $regex: escaped, $options: "i" } }, { email: { $regex: escaped, $options: "i" } }];
+  }
+  const [users, totalDocs] = await Promise.all([
+    User.find(filters).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+    User.countDocuments(filters),
+  ]);
+  res.json({ data: [{ data: users.map(publicUser), tatalDocs: totalDocs, totalDocs }] });
+}));
+
+app.post("/api/suspend-account/:id", requireAuth, requireRole("admin"), asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid user ID." });
+  const user = await User.findByIdAndUpdate(req.params.id, { active: Boolean(req.body?.active) }, { new: true });
+  if (!user) return res.status(404).json({ msg: "User not found." });
+  res.json({ msg: "Account status updated.", data: publicUser(user) });
+}));
+
+app.delete("/api/remove-user/:id", requireAuth, requireRole("admin"), asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid user ID." });
+  if (req.params.id === req.user._id.toString()) return res.status(400).json({ msg: "You cannot delete your own admin account." });
+  const user = await User.findByIdAndDelete(req.params.id);
+  if (!user) return res.status(404).json({ msg: "User not found." });
+  res.json({ msg: "User account removed." });
+}));
 
 app.get("/api/all-vihicles-default", asyncHandler(async (_req, res) => {
   const vehicles = await Vehicle.find({ postStatus: "active", isAvailable: true }).sort({ createdAt: -1 }).limit(24);
