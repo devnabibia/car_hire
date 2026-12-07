@@ -1,5 +1,4 @@
 import { DashboardCarsSkeleton } from "../../../components/Loaders";
-import { AiOutlineReload } from "react-icons/ai";
 import { FaPlus } from "react-icons/fa";
 import VihicleCard from "./VihicleCard";
 import { CarProps } from "../../../Types";
@@ -22,10 +21,6 @@ const Vihicles = () => {
   });
 
   const { toggleAddVihicleModal }: any = useContext(AddVihicleContext);
-
-  const reloadPage = () => {
-    window.location.reload();
-  };
 
   const renderUI = () => {
     if (isLoading)
