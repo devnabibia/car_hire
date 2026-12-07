@@ -5,7 +5,7 @@ Node.js + Express + MongoDB API for the Car Hire frontend.
 ## Local setup
 
 1. Install Node.js 20 or newer and start a MongoDB database (local MongoDB or MongoDB Atlas).
-2. Copy `.env.example` to `.env` and set `MONGODB_URI`, a random `JWT_SECRET` of at least 32 characters, and your allowed frontend origins.
+2. Copy `.env.example` to `.env` and set `MONGODB_URI`, a random `JWT_SECRET` of at least 32 characters, your allowed frontend origins, and Cloudinary credentials for image uploads.
 3. Install and run:
 
 ```bash
@@ -17,8 +17,10 @@ The API listens on port 5000 by default. Health check: `GET /health`.
 
 ## Implemented endpoints
 
-- `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`, `GET /api/user/:id`\n- `GET /api/all-users`, `POST /api/suspend-account/:id`, `DELETE /api/remove-user/:id` (admin-only)
-- `GET /api/all-vihicles-default`, `GET /api/all-vihicles-by-params`, `GET /api/all-vihicles`, `GET /api/get-vihicle/:id`\n- `GET /api/all-vihicles-by-owner/:ownerId`, `POST /api/create-vihicle`, `POST /api/update-vihicle/:id`, `POST /api/delete-vihicle/:id`
+- `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`, `GET /api/user/:id`
+- `GET /api/all-users`, `POST /api/suspend-account/:id`, `DELETE /api/remove-user/:id` (admin-only)
+- `GET /api/all-vihicles-default`, `GET /api/all-vihicles-by-params`, `GET /api/all-vihicles`, `GET /api/get-vihicle/:id`
+- `GET /api/all-vihicles-by-owner/:ownerId`, `POST /api/create-vihicle`, `POST /api/update-vihicle/:id`, `POST /api/delete-vihicle/:id`
 - `POST /api/bookings`, `GET /api/bookings/mine`, `GET /api/bookings/received`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id/status`
 
 Booking requests are pending until the vehicle owner or an admin confirms them. Date overlaps with pending or confirmed requests are rejected. Prices are calculated on the server using the vehicle's stored daily hire rate.
@@ -29,4 +31,4 @@ A Render Blueprint is provided at `render.yaml`. Set `MONGODB_URI`, `JWT_SECRET`
 
 ## Important limitations
 
-This initial API does not yet include image upload storage, payment gateway integration, email/SMS notifications, or automated expiry of abandoned pending requests. Do not collect or store card details in this API. Add a payment provider through its hosted/secure checkout flow before accepting online payments.
+This initial API does not yet include payment gateway integration, email/SMS notifications, or automated expiry of abandoned pending requests. Do not collect or store card details in this API. Add a payment provider through its hosted/secure checkout flow before accepting online payments.
