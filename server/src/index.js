@@ -38,7 +38,8 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   phone_number: { type: String, trim: true, default: "" },
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ["customer", "partner", "admin"], default: "customer" },
+  role: { type: String, enum: ["normal", "partner", "admin"], default: "normal" },
+  partnerStatus: { type: String, enum: ["pending", "approved", "rejected", null], default: null },
   active: { type: Boolean, default: true },
 }, { timestamps: true });
 
@@ -94,6 +95,7 @@ const publicUser = (user) => ({
   email: user.email,
   phone_number: user.phone_number,
   role: user.role,
+  partnerStatus: user.partnerStatus,
   active: user.active,
   createdAt: user.createdAt,
 });
@@ -127,7 +129,7 @@ const vehicleOutput = (vehicle) => ({
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "car-hire-api" }));
 
 app.post("/api/register", authLimiter, asyncHandler(async (req, res) => {
-  const { name, email, password, phone_number = "" } = req.body || {};
+  const { name, email, password, phone_number = "", role: requestedRole = "normal" } = req.body || {};
   if (!name?.trim() || !email?.trim() || typeof password !== "string" || password.length < 10) {
     return res.status(400).json({ msg: "Name, valid email and a password of at least 10 characters are required." });
   }
@@ -135,8 +137,9 @@ app.post("/api/register", authLimiter, asyncHandler(async (req, res) => {
   const normalizedEmail = email.toLowerCase().trim();
   if (await User.exists({ email: normalizedEmail })) return res.status(409).json({ msg: "An account with this email already exists." });
   const passwordHash = await bcrypt.hash(password, 12);
-  const user = await User.create({ name: name.trim(), email: normalizedEmail, phone_number, password: passwordHash });
-  return res.status(201).json({ msg: "Account created successfully.", data: publicUser(user), token: createToken(user) });
+  const role = requestedRole === "partner" ? "partner" : "normal";
+  const user = await User.create({ name: name.trim(), email: normalizedEmail, phone_number, password: passwordHash, role, partnerStatus: role === "partner" ? "pending" : null });
+  return res.status(201).json({ msg: "Account created successfully.", _id: user._id, data: publicUser(user), token: createToken(user) });
 }));
 
 app.post("/api/login", authLimiter, asyncHandler(async (req, res) => {
@@ -146,7 +149,7 @@ app.post("/api/login", authLimiter, asyncHandler(async (req, res) => {
   if (!user || !user.active || !(await bcrypt.compare(password, user.password))) {
     return res.status(401).json({ msg: "Email or password is incorrect." });
   }
-  return res.json({ msg: "Signed in successfully.", data: publicUser(user), token: createToken(user) });
+  return res.json({ msg: "Signed in successfully.", _id: user._id, data: publicUser(user), token: createToken(user) });
 }));
 
 app.post("/api/logout", requireAuth, (_req, res) => res.json({ msg: "Signed out successfully." }));
