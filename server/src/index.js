@@ -184,6 +184,19 @@ app.get("/api/all-users", requireAuth, requireRole("admin"), asyncHandler(async 
   res.json({ data: [{ data: users.map(publicUser), tatalDocs: totalDocs, totalDocs }] });
 }));
 
+app.patch("/api/partners/:id/status", requireAuth, requireRole("admin"), asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid partner ID." });
+  const { status } = req.body || {};
+  if (!["approved", "rejected"].includes(status)) return res.status(400).json({ msg: "Partner status must be approved or rejected." });
+  const partner = await User.findOneAndUpdate(
+    { _id: req.params.id, role: "partner" },
+    { partnerStatus: status },
+    { new: true },
+  );
+  if (!partner) return res.status(404).json({ msg: "Partner account not found." });
+  res.json({ msg: `Partner application ${status}.`, data: publicUser(partner) });
+}));
+
 app.post("/api/suspend-account/:id", requireAuth, requireRole("admin"), asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid user ID." });
   const user = await User.findByIdAndUpdate(req.params.id, { active: Boolean(req.body?.active) }, { new: true });
