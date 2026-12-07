@@ -1,0 +1,281 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { rateLimit } from "express-rate-limit";
+
+const app = express();
+const PORT = Number(process.env.PORT || 5000);
+const JWT_SECRET = process.env.JWT_SECRET;
+const MONGODB_URI = process.env.MONGODB_URI;
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+  .split(",").map((origin) => origin.trim()).filter(Boolean);
+
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  throw new Error("JWT_SECRET must be set and contain at least 32 characters.");
+}
+if (!MONGODB_URI) throw new Error("MONGODB_URI is required.");
+
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error("Origin not allowed by CORS"));
+  },
+  credentials: true,
+}));
+app.use(express.json({ limit: "1mb" }));
+
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: "draft-7", legacyHeaders: false });
+const bookingLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
+
+const userSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true, maxlength: 100 },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  phone_number: { type: String, trim: true, default: "" },
+  password: { type: String, required: true, select: false },
+  role: { type: String, enum: ["customer", "partner", "admin"], default: "customer" },
+  active: { type: Boolean, default: true },
+}, { timestamps: true });
+
+const vehicleSchema = new mongoose.Schema({
+  vihicle_name: { type: String, required: true, trim: true },
+  vihicle_type: { type: String, default: "sedan" },
+  vihicle_images: { type: [String], default: [] },
+  description: { type: String, default: "" },
+  features: { type: [String], default: [] },
+  hire_price: { type: Number, required: true, min: 0 },
+  transmission_type: { type: String, enum: ["manual", "auto", "automatic"], default: "manual" },
+  no_of_passengers: { type: Number, default: 4, min: 1 },
+  fuel_consumption: { type: String, default: "" },
+  location: { type: String, default: "Nairobi" },
+  badge: { type: String, enum: ["Hire", "Sale"], default: "Hire" },
+  isAvailable: { type: Boolean, default: true },
+  owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  postStatus: { type: String, enum: ["active", "pending", "suspended"], default: "active" },
+}, { timestamps: true });
+
+const bookingSchema = new mongoose.Schema({
+  customer: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  vehicle: { type: mongoose.Schema.Types.ObjectId, ref: "Vehicle", required: true, index: true },
+  startDate: { type: Date, required: true },
+  endDate: { type: Date, required: true },
+  pickupLocation: { type: String, required: true, trim: true, maxlength: 160 },
+  returnLocation: { type: String, required: true, trim: true, maxlength: 160 },
+  notes: { type: String, default: "", maxlength: 1000 },
+  days: { type: Number, required: true, min: 1 },
+  dailyRate: { type: Number, required: true, min: 0 },
+  totalPrice: { type: Number, required: true, min: 0 },
+  currency: { type: String, default: "KES" },
+  status: { type: String, enum: ["pending", "confirmed", "cancelled", "completed"], default: "pending", index: true },
+  paymentStatus: { type: String, enum: ["unpaid", "pending", "paid", "refunded"], default: "unpaid" },
+}, { timestamps: true });
+
+const User = mongoose.model("User", userSchema);
+const Vehicle = mongoose.model("Vehicle", vehicleSchema);
+const Booking = mongoose.model("Booking", bookingSchema);
+
+const asyncHandler = (handler) => (req, res, next) =>
+  Promise.resolve(handler(req, res, next)).catch(next);
+
+const createToken = (user) => jwt.sign(
+  { sub: user._id.toString(), role: user.role },
+  JWT_SECRET,
+  { expiresIn: "7d", issuer: "car-hire-api" },
+);
+
+const publicUser = (user) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  phone_number: user.phone_number,
+  role: user.role,
+  active: user.active,
+  createdAt: user.createdAt,
+});
+
+const requireAuth = asyncHandler(async (req, res, next) => {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) return res.status(401).json({ msg: "Authentication required." });
+  let payload;
+  try {
+    payload = jwt.verify(token, JWT_SECRET, { issuer: "car-hire-api" });
+  } catch {
+    return res.status(401).json({ msg: "Your session is invalid or has expired. Please sign in again." });
+  }
+  const user = await User.findById(payload.sub);
+  if (!user || !user.active) return res.status(401).json({ msg: "This account is unavailable." });
+  req.user = user;
+  next();
+});
+
+const requireRole = (...roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) return res.status(403).json({ msg: "You do not have permission to perform this action." });
+  next();
+};
+
+const vehicleOutput = (vehicle) => ({
+  ...vehicle.toObject(),
+  car_type: vehicle.vihicle_type,
+});
+
+app.get("/health", (_req, res) => res.json({ status: "ok", service: "car-hire-api" }));
+
+app.post("/api/register", authLimiter, asyncHandler(async (req, res) => {
+  const { name, email, password, phone_number = "" } = req.body || {};
+  if (!name?.trim() || !email?.trim() || typeof password !== "string" || password.length < 10) {
+    return res.status(400).json({ msg: "Name, valid email and a password of at least 10 characters are required." });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ msg: "Enter a valid email address." });
+  const normalizedEmail = email.toLowerCase().trim();
+  if (await User.exists({ email: normalizedEmail })) return res.status(409).json({ msg: "An account with this email already exists." });
+  const passwordHash = await bcrypt.hash(password, 12);
+  const user = await User.create({ name: name.trim(), email: normalizedEmail, phone_number, password: passwordHash });
+  return res.status(201).json({ msg: "Account created successfully.", data: publicUser(user), token: createToken(user) });
+}));
+
+app.post("/api/login", authLimiter, asyncHandler(async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) return res.status(400).json({ msg: "Email and password are required." });
+  const user = await User.findOne({ email: String(email).toLowerCase().trim() }).select("+password");
+  if (!user || !user.active || !(await bcrypt.compare(password, user.password))) {
+    return res.status(401).json({ msg: "Email or password is incorrect." });
+  }
+  return res.json({ msg: "Signed in successfully.", data: publicUser(user), token: createToken(user) });
+}));
+
+app.get("/api/me", requireAuth, (req, res) => res.json({ data: publicUser(req.user) }));
+
+app.get("/api/all-vihicles-default", asyncHandler(async (_req, res) => {
+  const vehicles = await Vehicle.find({ postStatus: "active", isAvailable: true }).sort({ createdAt: -1 }).limit(24);
+  res.json(vehicles.map(vehicleOutput));
+}));
+
+app.get("/api/all-vihicles-by-params", asyncHandler(async (req, res) => {
+  const { car_name = "", car_type = "", transmission_type = "", min_price = "", max_price = "", page = "1", limit = "12" } = req.query;
+  const filters = { postStatus: "active", isAvailable: true };
+  if (car_name) filters.vihicle_name = { $regex: String(car_name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+  if (car_type) filters.vihicle_type = String(car_type);
+  if (transmission_type) filters.transmission_type = String(transmission_type).toLowerCase();
+  if (min_price !== "") filters.hire_price = { ...filters.hire_price, $gte: Number(min_price) };
+  if (max_price !== "") filters.hire_price = { ...filters.hire_price, $lte: Number(max_price) };
+  if ((min_price !== "" && (!Number.isFinite(Number(min_price)) || Number(min_price) < 0)) ||
+      (max_price !== "" && (!Number.isFinite(Number(max_price)) || Number(max_price) < 0))) {
+    return res.status(400).json({ msg: "Price filters must be valid non-negative numbers." });
+  }
+  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const safeLimit = Math.min(48, Math.max(1, Number.parseInt(limit, 10) || 12));
+  const [vehicles, totalDocs] = await Promise.all([
+    Vehicle.find(filters).sort({ createdAt: -1 }).skip((safePage - 1) * safeLimit).limit(safeLimit),
+    Vehicle.countDocuments(filters),
+  ]);
+  res.json([{ data: vehicles.map(vehicleOutput), tatalDocs: totalDocs, totalDocs, page: safePage, pages: Math.ceil(totalDocs / safeLimit) }]);
+}));
+
+app.get("/api/all-vihicles", asyncHandler(async (req, res) => {
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const limit = 12;
+  const [vehicles, totalDocs] = await Promise.all([
+    Vehicle.find({ postStatus: "active" }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+    Vehicle.countDocuments({ postStatus: "active" }),
+  ]);
+  res.json({ data: vehicles.map(vehicleOutput), totalDocs, page, pages: Math.ceil(totalDocs / limit) });
+}));
+
+app.get("/api/get-vihicle/:id", asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid vehicle ID." });
+  const vehicle = await Vehicle.findOne({ _id: req.params.id, postStatus: "active" });
+  if (!vehicle) return res.status(404).json({ msg: "Vehicle not found." });
+  res.json({ data: vehicleOutput(vehicle) });
+}));
+
+app.post("/api/bookings", requireAuth, bookingLimiter, asyncHandler(async (req, res) => {
+  const { vehicleId, startDate, endDate, pickupLocation, returnLocation, notes = "" } = req.body || {};
+  if (!mongoose.isValidObjectId(vehicleId)) return res.status(400).json({ msg: "Select a valid vehicle." });
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+  if (!startDate || !endDate || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start < new Date(new Date().setHours(0, 0, 0, 0)) || end <= start) {
+    return res.status(400).json({ msg: "Choose a valid future pickup date and a return date after pickup." });
+  }
+  if (!pickupLocation?.trim() || !returnLocation?.trim()) return res.status(400).json({ msg: "Pickup and return locations are required." });
+  const vehicle = await Vehicle.findOne({ _id: vehicleId, postStatus: "active", isAvailable: true });
+  if (!vehicle || vehicle.badge === "Sale") return res.status(404).json({ msg: "This vehicle is not currently available for hire." });
+  const conflict = await Booking.exists({
+    vehicle: vehicle._id,
+    status: { $in: ["pending", "confirmed"] },
+    startDate: { $lt: end },
+    endDate: { $gt: start },
+  });
+  if (conflict) return res.status(409).json({ msg: "This vehicle has a booking that overlaps those dates. Please choose another date range." });
+  const days = Math.max(1, Math.ceil((end - start) / 86400000));
+  const booking = await Booking.create({
+    customer: req.user._id,
+    vehicle: vehicle._id,
+    startDate: start,
+    endDate: end,
+    pickupLocation: pickupLocation.trim(),
+    returnLocation: returnLocation.trim(),
+    notes: String(notes).slice(0, 1000),
+    days,
+    dailyRate: vehicle.hire_price,
+    totalPrice: days * vehicle.hire_price,
+  });
+  res.status(201).json({ msg: "Booking request submitted. The vehicle owner will review it.", data: booking });
+}));
+
+app.get("/api/bookings/mine", requireAuth, asyncHandler(async (req, res) => {
+  const bookings = await Booking.find({ customer: req.user._id })
+    .populate("vehicle", "vihicle_name vihicle_images location hire_price")
+    .sort({ createdAt: -1 });
+  res.json({ data: bookings });
+}));
+
+app.get("/api/bookings/:id", requireAuth, asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid booking ID." });
+  const booking = await Booking.findById(req.params.id).populate("vehicle").populate("customer", "name email phone_number");
+  if (!booking) return res.status(404).json({ msg: "Booking not found." });
+  const isOwner = booking.customer._id.equals(req.user._id);
+  const isVehicleOwner = booking.vehicle.owner.equals(req.user._id);
+  if (!isOwner && !isVehicleOwner && req.user.role !== "admin") return res.status(403).json({ msg: "You cannot view this booking." });
+  res.json({ data: booking });
+}));
+
+app.patch("/api/bookings/:id/status", requireAuth, asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ msg: "Invalid booking ID." });
+  const { status } = req.body || {};
+  if (!["confirmed", "cancelled", "completed"].includes(status)) return res.status(400).json({ msg: "Invalid booking status." });
+  const booking = await Booking.findById(req.params.id).populate("vehicle");
+  if (!booking) return res.status(404).json({ msg: "Booking not found." });
+  const isVehicleOwner = booking.vehicle.owner.equals(req.user._id);
+  const isCustomerCancellation = booking.customer.equals(req.user._id) && status === "cancelled";
+  if (!isVehicleOwner && req.user.role !== "admin" && !isCustomerCancellation) return res.status(403).json({ msg: "You cannot update this booking." });
+  if (booking.status !== "pending" && !(isCustomerCancellation && booking.status === "confirmed")) {
+    return res.status(409).json({ msg: "This booking can no longer be changed." });
+  }
+  booking.status = status;
+  await booking.save();
+  res.json({ msg: "Booking updated.", data: booking });
+}));
+
+app.use((req, res) => res.status(404).json({ msg: `Route not found: ${req.method} ${req.path}` }));
+app.use((error, _req, res, _next) => {
+  if (error?.message === "Origin not allowed by CORS") return res.status(403).json({ msg: error.message });
+  if (error?.code === 11000) return res.status(409).json({ msg: "An account with this email already exists." });
+  if (error?.name === "ValidationError") return res.status(400).json({ msg: error.message });
+  console.error(error);
+  res.status(500).json({ msg: "An unexpected server error occurred." });
+});
+
+mongoose.connect(MONGODB_URI)
+  .then(() => {
+    app.listen(PORT, "0.0.0.0", () => console.log(`Car Hire API listening on port ${PORT}`));
+  })
+  .catch((error) => {
+    console.error("MongoDB connection failed:", error.message);
+    process.exit(1);
+  });
