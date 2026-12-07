@@ -17,9 +17,9 @@ The API listens on port 5000 by default. Health check: `GET /health`.
 
 ## Implemented endpoints
 
-- `POST /api/register`, `POST /api/login`, `GET /api/me`
+- `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`, `GET /api/user/:id`\n- `GET /api/all-users`, `POST /api/suspend-account/:id`, `DELETE /api/remove-user/:id` (admin-only)
 - `GET /api/all-vihicles-default`, `GET /api/all-vihicles-by-params`, `GET /api/all-vihicles`, `GET /api/get-vihicle/:id`
-- `POST /api/bookings`, `GET /api/bookings/mine`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id/status`
+- `POST /api/bookings`, `GET /api/bookings/mine`, `GET /api/bookings/received`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id/status`
 
 Booking requests are pending until the vehicle owner or an admin confirms them. Date overlaps with pending or confirmed requests are rejected. Prices are calculated on the server using the vehicle's stored daily hire rate.
 
