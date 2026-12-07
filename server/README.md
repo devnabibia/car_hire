@@ -1,0 +1,32 @@
+# Car Hire API
+
+Node.js + Express + MongoDB API for the Car Hire frontend.
+
+## Local setup
+
+1. Install Node.js 20 or newer and start a MongoDB database (local MongoDB or MongoDB Atlas).
+2. Copy `.env.example` to `.env` and set `MONGODB_URI`, a random `JWT_SECRET` of at least 32 characters, and your allowed frontend origins.
+3. Install and run:
+
+```bash
+npm install
+npm run dev
+```
+
+The API listens on port 5000 by default. Health check: `GET /health`.
+
+## Implemented endpoints
+
+- `POST /api/register`, `POST /api/login`, `GET /api/me`
+- `GET /api/all-vihicles-default`, `GET /api/all-vihicles-by-params`, `GET /api/all-vihicles`, `GET /api/get-vihicle/:id`
+- `POST /api/bookings`, `GET /api/bookings/mine`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id/status`
+
+Booking requests are pending until the vehicle owner or an admin confirms them. Date overlaps with pending or confirmed requests are rejected. Prices are calculated on the server using the vehicle's stored daily hire rate.
+
+## Deployment
+
+A Render Blueprint is provided at `render.yaml`. Set `MONGODB_URI`, `JWT_SECRET`, and `CORS_ORIGIN` in the Render service environment. Set the frontend's `VITE_BASE_URL` to the deployed API base ending in `/api`.
+
+## Important limitations
+
+This initial API does not yet include image upload storage, payment gateway integration, email/SMS notifications, or automated expiry of abandoned pending requests. Do not collect or store card details in this API. Add a payment provider through its hosted/secure checkout flow before accepting online payments.
