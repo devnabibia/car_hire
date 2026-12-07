@@ -140,6 +140,10 @@ export const apiSlice = createApi({
       query: () => ({ url: "/bookings/mine", headers: authHeaders() }),
       providesTags: ["Booking"],
     }),
+    getOwnerBookings: builder.query<any, void>({
+      query: () => ({ url: "/bookings/received", headers: authHeaders() }),
+      providesTags: ["Booking"],
+    }),
     updateBookingStatus: builder.mutation<any, { id: string; status: "confirmed" | "cancelled" | "completed" }>({
       query: ({ id, status }) => ({
         url: `/bookings/${id}/status`, method: "PATCH", body: { status }, headers: authHeaders(),
@@ -178,5 +182,6 @@ export const {
   useCreatePackageMutation,
   useCreateBookingMutation,
   useGetMyBookingsQuery,
+  useGetOwnerBookingsQuery,
   useUpdateBookingStatusMutation,
 } = apiSlice;
