@@ -177,7 +177,7 @@ app.get("/health", (_req, res) => res.json({ status: "ok", service: "car-hire-ap
 
 app.post("/api/register", authLimiter, asyncHandler(async (req, res) => {
   const { name, email, password, phone_number = "", role: requestedRole = "normal" } = req.body || {};
-  if (!name?.trim() || !email?.trim() || typeof password !== "string" || password.length < 10) {
+  if (typeof name !== "string" || !name.trim() || typeof email !== "string" || !email.trim() || typeof password !== "string" || password.length < 10) {
     return res.status(400).json({ msg: "Name, valid email and a password of at least 10 characters are required." });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ msg: "Enter a valid email address." });
