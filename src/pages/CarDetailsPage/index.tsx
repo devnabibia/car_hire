@@ -13,6 +13,7 @@ import {
 } from "../../features/api/apiSlice";
 import { CardSkeleton, Spinner } from "../../components/Loaders";
 import VihicleAgent from "../../components/VihicleAgent";
+import BookingRequest from "../../components/BookingRequest";
 
 const getErrorMessage = (error: any): string => {
   if (!error) return "";
@@ -121,6 +122,12 @@ const CarDetails = () => {
               </div>
               <div className="w-full lg:max-w-md">
                 <VihicleAgent owner_id={vehicle.owner} vihicle={vehicle} />
+                <BookingRequest
+                  vehicleId={vehicle._id}
+                  vehicleName={vehicle.vihicle_name}
+                  dailyRate={vehicle.hire_price}
+                  badge={vehicle.badge}
+                />
               </div>
             </section>
 
