@@ -11,95 +11,95 @@ import { CarProps } from "../../Types";
 import useRtkErrors from "../../CustomHooks/RtkErrors";
 import PaginationFooter from "../Dashboard/PaginationFooter";
 
+const PAGE_SIZE = 12;
+
 const Catalogue: React.FC = () => {
-  const [searchParams, _] = useSearchParams();
-  const [page, setPage] = useState<string>("");
-  const [pageCount, setPageCount] = useState<any>("");
+  const [searchParams] = useSearchParams();
+  const [page, setPage] = useState<string>("1");
   const { pathname } = useLocation();
-  const limit: any = 11;
+
   const { data, isLoading, error } = useGetVihiclesByParamsQuery({
     car_name: searchParams.get("car_name"),
     car_type: searchParams.get("car_type"),
     transmission_type: searchParams.get("transmission_type"),
     min_price: searchParams.get("min_price"),
     max_price: searchParams.get("max_price"),
-    page: page,
-    limit: limit,
+    page,
+    limit: String(PAGE_SIZE),
   });
 
-  let errorMsg = useRtkErrors(error);
-  useEffect(() => {
-    data && setPageCount(Math.ceil(data[0]?.tatalDocs / limit));
-  }, [data]);
+  const errorMsg = useRtkErrors(error);
+  const vehicles: CarProps[] = data?.[0]?.data ?? [];
+  const totalDocs = Number(data?.[0]?.tatalDocs ?? 0);
+  const pageCount = Math.ceil(totalDocs / PAGE_SIZE);
 
-  console.log(data);
+  useEffect(() => {
+    setPage("1");
+  }, [searchParams]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, page]);
 
-  const handlePageClick = (data: any) => {
-    const current_page = data.selected + 1;
-    setPage(current_page);
+  const handlePageClick = ({ selected }: { selected: number }) => {
+    setPage(String(selected + 1));
   };
 
   return (
     <Main>
-      <section className="my-32 max-w-7xl   md:mx-auto mx-4">
-        <div className="flex flex-row items-center gap-2 justify-between my-4  w-full ">
+      <section className="mx-4 my-32 max-w-7xl md:mx-auto">
+        <div className="my-4 flex w-full flex-row items-center justify-between gap-2">
           <CustomLink to="/" text="Home" variant="unfilled" />
-          <span>
-            <FaAngleRight />
-          </span>
-
-          <p className="text-md w-full text-left hover:underline cursor-pointer">
-            Availble
-          </p>
+          <span><FaAngleRight /></span>
+          <p className="w-full text-left text-md">Available vehicles</p>
         </div>
 
-        <div className="grid grid-flow-cols sm:grid-cols-2 md:grid-cols-4 gap-8  mt-16     w-full overflow-hidden ">
-          {/* search form */}
+        <div className="mt-10 grid w-full grid-cols-1 gap-8 overflow-hidden sm:grid-cols-2 md:grid-cols-4">
           <SearchForm isLoading={isLoading} />
 
-          {data &&
-            data[0]?.data.map((vihicle: CarProps) => {
-              return (
-                <SingleRide
-                  _id={vihicle._id}
-                  key={vihicle._id}
-                  description={vihicle.description}
-                  features={vihicle.features}
-                  vihicle_images={vihicle.vihicle_images}
-                  vihicle_type={vihicle.vihicle_type}
-                  vihicle_name={vihicle.vihicle_name}
-                  transmission_type={vihicle.transmission_type}
-                  badge={vihicle.badge}
-                  hire_price={vihicle.hire_price}
-                  no_of_passengers={vihicle.no_of_passengers}
-                  fuel_consumption={vihicle.fuel_consumption}
-                />
-              );
-            })}
+          {vehicles.map((vehicle) => (
+            <SingleRide
+              key={vehicle._id}
+              _id={vehicle._id}
+              description={vehicle.description}
+              features={vehicle.features}
+              vihicle_images={vehicle.vihicle_images}
+              vihicle_type={vehicle.vihicle_type}
+              vihicle_name={vehicle.vihicle_name}
+              transmission_type={vehicle.transmission_type}
+              badge={vehicle.badge}
+              hire_price={vehicle.hire_price}
+              no_of_passengers={vehicle.no_of_passengers}
+              fuel_consumption={vehicle.fuel_consumption}
+            />
+          ))}
 
-          {isLoading && <CardSkeleton skeletonList={11} />}
-          {!isLoading && error && errorMsg && (
-            <div className="py-12 text-center mx-auto  w-full md:col-span-3  sm:col-span-2">
-              {errorMsg}
+          {isLoading && <CardSkeleton skeletonList={PAGE_SIZE} />}
+
+          {!isLoading && error && (
+            <div className="col-span-full py-12 text-center text-red-700">
+              {errorMsg || "We could not load vehicles. Please try again."}
             </div>
           )}
-          {data && data[0].data.length == 0 && (
-            <div className="py-12 text-center mx-auto  w-full md:col-span-3  sm:col-span-2">
-              No vihicles available
+
+          {!isLoading && !error && vehicles.length === 0 && (
+            <div className="col-span-full rounded-lg border border-dashed p-10 text-center">
+              <h2 className="text-lg font-semibold text-gray-900">No vehicles found</h2>
+              <p className="mt-2 text-sm text-gray-600">
+                Try changing or clearing your filters to see more vehicles.
+              </p>
             </div>
           )}
         </div>
 
-        <PaginationFooter
-          handlePageClick={handlePageClick}
-          pageCount={pageCount}
-          docsLength={data && data[0]?.data.length}
-          totalDocs={data && data[0]?.tatalDocs}
-        />
+        {!isLoading && !error && pageCount > 1 && (
+          <PaginationFooter
+            handlePageClick={handlePageClick}
+            pageCount={pageCount}
+            docsLength={vehicles.length}
+            totalDocs={totalDocs}
+          />
+        )}
       </section>
     </Main>
   );
