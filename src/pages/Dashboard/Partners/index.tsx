@@ -1,8 +1,6 @@
 import { useGetAllUsersQuery } from "../../../features/api/apiSlice";
 import { Spinner } from "../../../components/Loaders";
-import { AiOutlineReload } from "react-icons/ai";
 
-import useRtkErrors from "../../../CustomHooks/RtkErrors";
 import { useEffect, useState } from "react";
 import { status_data } from "../Filters";
 import Filter from "../Filters";
@@ -35,12 +33,6 @@ const Partners = () => {
   const handlePageClick = (data: any) => {
     setPage(data.selected + 1);
   };
-
-  const reloadPage = () => {
-    window.location.reload();
-  };
-
-  let errMsg = useRtkErrors(error);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setQ(e.target.value);
