@@ -1,9 +1,5 @@
-import { BsThreeDotsVertical } from "react-icons/bs";
 import { CgCalendar, CgUser } from "react-icons/cg";
 import { CiImageOn } from "react-icons/ci";
-import { FaEye } from "react-icons/fa6";
-import { IoMdCheckmarkCircleOutline } from "react-icons/io";
-import { MdOutlineCancel } from "react-icons/md";
 import { ScaleLoader } from "react-spinners";
 interface SpinnerProps {
   color?: string;
