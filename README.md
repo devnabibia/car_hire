@@ -67,7 +67,7 @@ The API listens on port 5000 by default. Check `http://localhost:5000/health`.
 | GET | `/api/all-vihicles-by-params` | Search and paginate vehicles |
 | GET | `/api/get-vihicle/:id` | Vehicle details |
 | POST | `/api/bookings` | Request a rental booking |
-| GET | `/api/bookings/mine` | Customer booking history |
+| GET | `/api/bookings/mine` | Customer booking history |\n| GET | `/api/bookings/received` | Bookings for vehicles managed by the signed-in partner/admin |
 | GET | `/api/bookings/:id` | Booking details (authorized parties only) |
 | PATCH | `/api/bookings/:id/status` | Owner/customer booking status updates |
 
@@ -84,7 +84,7 @@ Booking requests are created as **pending**. The backend calculates the rental d
 ## Remaining product work
 
 - [ ] Add partner vehicle create/edit/delete endpoints and persistent image storage
-- [ ] Add a customer bookings screen and partner booking-management screen
+- [x] Add a customer bookings screen and partner booking-management screen
 - [ ] Add email/SMS notifications for booking updates
 - [ ] Integrate a payment provider using hosted checkout; never collect raw card details
 - [ ] Add automated API and end-to-end tests
