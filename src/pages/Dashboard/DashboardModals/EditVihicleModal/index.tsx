@@ -18,8 +18,7 @@ import { useParams } from "react-router";
 
 const EditVihicleModal = ({ toggleModal, isOpen }: any) => {
   const { id } = useParams();
-  const { data, isLoading, error } = useGetVihicleByIdQuery(id);
-  const isEditModal = true;
+  const { data, error } = useGetVihicleByIdQuery(id);
 
   const [
     updateVihicle,
