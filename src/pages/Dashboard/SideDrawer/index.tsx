@@ -19,7 +19,7 @@ const SideDrawer = () => {
   const { data, isLoading } = useGetUserByIdQuery(Cookies.get("user_id"));
 
   const logout = () => {
-    logoutUser();
+    logoutUser(undefined);
     Cookies.remove("token");
   };
 
