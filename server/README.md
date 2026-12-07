@@ -32,9 +32,9 @@ The API supports customer-initiated STK Push for bookings after a vehicle owner 
 - MPESA_ENV=sandbox (switch to production only after Safaricom production approval)
 - MPESA_CONSUMER_KEY and MPESA_CONSUMER_SECRET from the Daraja developer portal
 - MPESA_SHORTCODE and MPESA_PASSKEY for the configured Lipa Na M-Pesa shortcode
-- MPESA_CALLBACK_URL: public HTTPS URL ending in /api/payments/mpesa/callback
+- MPESA_CALLBACK_SECRET: a random secret of at least 32 characters, kept private on the API\n- MPESA_CALLBACK_URL: public HTTPS URL ending in /api/payments/mpesa/callback?token=YOUR_CALLBACK_SECRET (the token must match MPESA_CALLBACK_SECRET)
 
-The customer enters a Kenyan mobile number on a confirmed booking. The API starts the STK Push, then waits for Safaricom's callback before marking the booking paid. Callback processing checks the expected amount and receipt number and is idempotent for already-paid bookings. A pending prompt cannot be restarted until Safaricom reports its result. Do not expose Daraja secrets in frontend variables or commit them to Git.
+The customer enters a Kenyan mobile number on a confirmed booking. The API starts the STK Push, then waits for Safaricom's callback before marking the booking paid. The callback URL includes a private shared token, and processing checks the expected amount and receipt number and is idempotent for already-paid bookings. Keep the token private and rotate it if the callback URL is exposed. A pending prompt cannot be restarted until Safaricom reports its result. Do not expose Daraja secrets in frontend variables or commit them to Git.
 
 Sandbox test transactions are not real payments. Production requires Safaricom approval, valid production credentials, and a reachable HTTPS callback endpoint.
 
