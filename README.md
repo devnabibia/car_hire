@@ -65,9 +65,9 @@ The API listens on port 5000 by default. Check `http://localhost:5000/health`.
 | GET | `/api/me` | Get current authenticated user |
 | GET | `/api/all-vihicles-default` | Featured vehicle listings |
 | GET | `/api/all-vihicles-by-params` | Search and paginate vehicles |
-| GET | `/api/get-vihicle/:id` | Vehicle details |
+| GET | `/api/get-vihicle/:id` | Vehicle details |\n| POST | `/api/create-vihicle` | Create a partner vehicle listing with Cloudinary image upload |\n| POST | `/api/update-vihicle/:id` | Update an owned vehicle listing |\n| POST | `/api/delete-vihicle/:id` | Delete an owned vehicle listing |\n| GET | `/api/all-vihicles-by-owner/:ownerId` | List a partner’s vehicles |
 | POST | `/api/bookings` | Request a rental booking |
-| GET | `/api/bookings/mine` | Customer booking history |\n| GET | `/api/bookings/received` | Bookings for vehicles managed by the signed-in partner/admin |
+| GET | `/api/bookings/mine` | Customer booking history |\n| GET | `/api/bookings/received` | Bookings for vehicles managed by the signed-in partner/admin |\n| PATCH | `/api/partners/:id/status` | Admin approves or rejects partner applications |
 | GET | `/api/bookings/:id` | Booking details (authorized parties only) |
 | PATCH | `/api/bookings/:id/status` | Owner/customer booking status updates |
 
@@ -78,12 +78,12 @@ Booking requests are created as **pending**. The backend calculates the rental d
 - Frontend: deploy the repository root to Vercel or Netlify, build with `npm run build`, output `dist`.
 - Backend: deploy the `server` directory to Render. A Render Blueprint is included at `server/render.yaml`.
 - Set `VITE_BASE_URL` to the deployed API URL ending in `/api`.
-- Set `MONGODB_URI`, `JWT_SECRET`, and `CORS_ORIGIN` in the backend service environment.
+- Set `MONGODB_URI`, `JWT_SECRET`, `CORS_ORIGIN`, and the three `CLOUDINARY_*` values in the backend service environment.
 - Keep server secrets out of `VITE_*` variables; those are exposed in the browser bundle.
 
 ## Remaining product work
 
-- [ ] Add partner vehicle create/edit/delete endpoints and persistent image storage
+- [x] Add partner vehicle create/edit/delete endpoints and persistent image storage (requires Cloudinary credentials)
 - [x] Add a customer bookings screen and partner booking-management screen
 - [ ] Add email/SMS notifications for booking updates
 - [ ] Integrate a payment provider using hosted checkout; never collect raw card details
