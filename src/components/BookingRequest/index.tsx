@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from "react";
+import { FormEvent, useContext, useMemo, useState } from "react";
 import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import { AuthModalContext } from "../../Context/AuthModalToggleContext";
@@ -40,7 +40,7 @@ const BookingRequest = ({ vehicleId, vehicleName, dailyRate, badge }: BookingReq
 
   const total = days * (Number(dailyRate) || 0);
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!Cookies.get("token")) {
       toast.error("Please sign in before requesting a booking.");
