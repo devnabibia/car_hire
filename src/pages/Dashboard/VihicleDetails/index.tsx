@@ -19,8 +19,6 @@ const VihicleDetails = () => {
   );
   const {
     data: owner_data,
-    error: owner_error,
-    isLoading: owner_isloading,
   } = useGetUserByIdQuery(data && data?.data.owner);
 
   let owner_name =
