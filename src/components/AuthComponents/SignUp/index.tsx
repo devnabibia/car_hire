@@ -25,7 +25,7 @@ const SignUp = () => {
   }
 
   if (isSuccess && data) {
-    toast.success("Account created successfully.");
+    toast.success(data?.data?.partnerStatus === "pending" ? "Partner account created. Awaiting approval." : "Account created successfully.");
     Cookies.set("token", data && data.token);
     Cookies.set("user_id", data && data._id);
 
