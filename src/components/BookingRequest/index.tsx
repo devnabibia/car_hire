@@ -95,7 +95,7 @@ const BookingRequest = ({ vehicleId, vehicleName, dailyRate, badge }: BookingReq
           <a href="/my-bookings" className="mt-3 inline-block text-sm font-semibold text-green-900 underline">View my bookings</a>
           <button
             type="button"
-            onClick={() => setSubmitted(false)
+            onClick={() => setSubmitted(false)}
             className="mt-3 text-sm font-semibold text-green-900 underline"
           >
             Make another request
