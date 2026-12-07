@@ -1,78 +1,94 @@
 # Car Hire
 
-A vehicle rental marketplace and fleet-management application built with **React, TypeScript, Vite, Redux Toolkit Query, React Router and Tailwind CSS**.
+A Kenyan vehicle-rental marketplace and fleet-management application built with **React, TypeScript, Vite, Redux Toolkit Query, React Router, Tailwind CSS, Node.js, Express and MongoDB**.
 
-## Current application areas
+## Current product areas
 
-- Public landing page and vehicle discovery
-- Vehicle catalogue with search and filters
-- Vehicle detail pages
-- Customer and partner authentication flows
-- Partner/admin dashboard
-- Fleet, user, partner, subscription, billing and notification screens
-- Redux Toolkit Query integration for the API
+- Responsive landing page and vehicle catalogue
+- Vehicle search, filters and detail pages
+- Customer and partner authentication UI
+- Rental booking requests with date and location selection
+- Server-side booking price calculation and overlapping-date protection
+- Partner/admin dashboard foundation
 
 ## Requirements
 
-- Node.js 18 or newer
+- Node.js 20 or newer
 - npm
-- Access to the car-hire API used by the frontend
+- MongoDB database (local or MongoDB Atlas)
 
-## Local development
+## Run the frontend
+
+From the repository root:
 
 ```bash
 npm install
-cp .env.example .env
+Copy-Item .env.example .env
 npm run dev
 ```
 
-On Windows PowerShell, create the environment file with:
+On macOS/Linux, use `cp .env.example .env` instead of `Copy-Item`.
 
-```powershell
-Copy-Item .env.example .env
-```
-
-Set `VITE_BASE_URL` in `.env` to the base URL of the backend API. It should be the origin/base path only, without a trailing slash.
-
-Example:
+Set the frontend API URL in `.env`:
 
 ```env
 VITE_BASE_URL=http://localhost:5000/api
 ```
 
-## Available scripts
+## Run the backend API
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Type-check and create the production build |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint |
+In a second terminal:
+
+```bash
+cd server
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+On macOS/Linux, use `cp .env.example .env` for the environment file.
+
+Configure these values in `server/.env`:
+
+- `MONGODB_URI`: your MongoDB connection string
+- `JWT_SECRET`: a random secret of at least 32 characters
+- `CORS_ORIGIN`: comma-separated frontend origins, e.g. `http://localhost:5173`
+
+The API listens on port 5000 by default. Check `http://localhost:5000/health`.
+
+## API endpoints implemented
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | `/api/register` | Create a customer account |
+| POST | `/api/login` | Sign in |
+| GET | `/api/me` | Get current authenticated user |
+| GET | `/api/all-vihicles-default` | Featured vehicle listings |
+| GET | `/api/all-vihicles-by-params` | Search and paginate vehicles |
+| GET | `/api/get-vihicle/:id` | Vehicle details |
+| POST | `/api/bookings` | Request a rental booking |
+| GET | `/api/bookings/mine` | Customer booking history |
+| GET | `/api/bookings/:id` | Booking details (authorized parties only) |
+| PATCH | `/api/bookings/:id/status` | Owner/customer booking status updates |
+
+Booking requests are created as **pending**. The backend calculates the rental duration and price from the saved vehicle rate, and rejects requests that overlap another pending or confirmed booking. A vehicle owner must confirm the request before it becomes confirmed.
 
 ## Deployment
 
-The frontend can be deployed to Vercel, Netlify or another static hosting provider.
+- Frontend: deploy the repository root to Vercel or Netlify, build with `npm run build`, output `dist`.
+- Backend: deploy the `server` directory to Render. A Render Blueprint is included at `server/render.yaml`.
+- Set `VITE_BASE_URL` to the deployed API URL ending in `/api`.
+- Set `MONGODB_URI`, `JWT_SECRET`, and `CORS_ORIGIN` in the backend service environment.
+- Keep server secrets out of `VITE_*` variables; those are exposed in the browser bundle.
 
-1. Connect this repository to the hosting provider.
-2. Set the project root to the repository root.
-3. Set the build command to `npm run build`.
-4. Set the output directory to `dist`.
-5. Configure `VITE_BASE_URL` with the deployed API base URL.
-6. Configure SPA rewrites so direct navigation to routes such as `/cars` and `/dashboard` serves `index.html`.
+## Remaining product work
 
-The API must be deployed separately and configured to allow the frontend's origin through CORS. Do not put private API keys or server secrets in `VITE_*` variables; Vite exposes those values in the browser bundle.
+- [ ] Add partner vehicle create/edit/delete endpoints and persistent image storage
+- [ ] Add a customer bookings screen and partner booking-management screen
+- [ ] Add email/SMS notifications for booking updates
+- [ ] Integrate a payment provider using hosted checkout; never collect raw card details
+- [ ] Add automated API and end-to-end tests
+- [ ] Complete role-based admin operations and audit logging
+- [ ] Configure production domains, secrets, monitoring and backups
 
-## Product completion checklist
-
-- [ ] Confirm and document the backend API and production API URL
-- [ ] Verify registration, login, logout and protected dashboard access end to end
-- [ ] Verify vehicle creation, image upload, editing and deletion
-- [ ] Verify booking creation, availability checks, cancellation and booking history
-- [ ] Integrate and verify a real payment provider before accepting payments
-- [ ] Add automated tests for critical customer and admin journeys
-- [ ] Configure production CORS, rate limiting, validation and secure token handling
-- [ ] Run a production build and smoke-test all public and dashboard routes
-
-## Important
-
-A successful frontend build does not by itself mean that bookings, authentication, payments or fleet operations work in production. Those flows depend on a reachable, correctly configured backend API.
+A configured MongoDB database and deployed backend are required before the live booking flow can be used. Payment processing and notifications are not implemented yet.
