@@ -15,24 +15,8 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGIN
-        sync: false
-      - key: CLOUDINARY_CLOUD_NAME
-        sync: false
-      - key: CLOUDINARY_API_KEY
-        sync: false
-      - key: CLOUDINARY_API_SECRET
-        sync: false
+        value: https://car-hire-iota.vercel.app
       - key: MPESA_ENV
         value: sandbox
-      - key: MPESA_CONSUMER_KEY
-        sync: false
-      - key: MPESA_CONSUMER_SECRET
-        sync: false
       - key: MPESA_SHORTCODE
         value: "174379"
-      - key: MPESA_PASSKEY
-        sync: false
-      - key: MPESA_CALLBACK_SECRET
-        sync: false
-      - key: MPESA_CALLBACK_URL
-        sync: false
