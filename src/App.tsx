@@ -18,6 +18,7 @@ import VihicleDetails from "./pages/Dashboard/VihicleDetails";
 import Notifications from "./pages/Dashboard/Notifications";
 import Billing from "./pages/Dashboard/Billing";
 import MyBookings from "./pages/MyBookings";
+import PartnerBookings from "./pages/PartnerBookings";
 
 const router = createBrowserRouter([
   {
@@ -28,6 +29,11 @@ const router = createBrowserRouter([
   {
     path: "/cars",
     element: <Catalogue />,
+    errorElement: <ErrorElement />,
+  },
+  {
+    path: "/partner/bookings",
+    element: <PartnerBookings />,
     errorElement: <ErrorElement />,
   },
   {
