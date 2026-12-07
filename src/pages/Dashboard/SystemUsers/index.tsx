@@ -1,8 +1,6 @@
 import { useGetAllUsersQuery } from "../../../features/api/apiSlice";
 import { Spinner } from "../../../components/Loaders";
-import { AiOutlineReload } from "react-icons/ai";
 import UserRaw from "./UserRaw";
-import useRtkErrors from "../../../CustomHooks/RtkErrors";
 import { useEffect, useState } from "react";
 import { role_data, status_data } from "../Filters";
 import Filter from "../Filters";
@@ -36,12 +34,6 @@ const SystemUsers = () => {
   const handlePageClick = (data: any) => {
     setPage(data.selected + 1);
   };
-
-  const reloadPage = () => {
-    window.location.reload();
-  };
-
-  let errMsg = useRtkErrors(error);
 
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setQ(e.target.value);
