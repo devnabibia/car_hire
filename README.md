@@ -65,9 +65,15 @@ The API listens on port 5000 by default. Check `http://localhost:5000/health`.
 | GET | `/api/me` | Get current authenticated user |
 | GET | `/api/all-vihicles-default` | Featured vehicle listings |
 | GET | `/api/all-vihicles-by-params` | Search and paginate vehicles |
-| GET | `/api/get-vihicle/:id` | Vehicle details |\n| POST | `/api/create-vihicle` | Create a partner vehicle listing with Cloudinary image upload |\n| POST | `/api/update-vihicle/:id` | Update an owned vehicle listing |\n| POST | `/api/delete-vihicle/:id` | Delete an owned vehicle listing |\n| GET | `/api/all-vihicles-by-owner/:ownerId` | List a partner’s vehicles |
+| GET | `/api/get-vihicle/:id` | Vehicle details |
+| POST | `/api/create-vihicle` | Create a partner vehicle listing with Cloudinary image upload |
+| POST | `/api/update-vihicle/:id` | Update an owned vehicle listing |
+| POST | `/api/delete-vihicle/:id` | Delete an owned vehicle listing |
+| GET | `/api/all-vihicles-by-owner/:ownerId` | List a partner’s vehicles |
 | POST | `/api/bookings` | Request a rental booking |
-| GET | `/api/bookings/mine` | Customer booking history |\n| GET | `/api/bookings/received` | Bookings for vehicles managed by the signed-in partner/admin |\n| PATCH | `/api/partners/:id/status` | Admin approves or rejects partner applications |
+| GET | `/api/bookings/mine` | Customer booking history |
+| GET | `/api/bookings/received` | Bookings for vehicles managed by the signed-in partner/admin |
+| PATCH | `/api/partners/:id/status` | Admin approves or rejects partner applications |
 | GET | `/api/bookings/:id` | Booking details (authorized parties only) |
 | PATCH | `/api/bookings/:id/status` | Owner/customer booking status updates |
 
