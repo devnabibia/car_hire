@@ -1,4 +1,3 @@
-import { CgCalendar, CgUser } from "react-icons/cg";
 import { CiImageOn } from "react-icons/ci";
 import { ScaleLoader } from "react-spinners";
 interface SpinnerProps {
