@@ -22,3 +22,9 @@ jobs:
         run: npm ci
       - name: Build frontend
         run: npm run build
+      - name: Install API dependencies
+        working-directory: server
+        run: npm install --no-audit --no-fund
+      - name: Check API syntax
+        working-directory: server
+        run: node --check src/index.js
