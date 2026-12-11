@@ -22,6 +22,7 @@ const About = () => {
           trip, we’ve got you covered. Thank you for choosing Kar Hire™ for your
           car rental needs!
         </p>
+        <p className="md:max-w-6xl mx-auto mt-8 text-center text-sm text-zinc-600">Car Hire is a product of <span className="font-semibold text-zinc-900">Nabibia Systems</span> — INNOVATE • BUILD • GROW.</p>
       </div>
     </Main>
   );
