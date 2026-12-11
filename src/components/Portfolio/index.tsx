@@ -4,8 +4,21 @@ import { CarProps } from "../../Types";
 import CarTypes from "../CarTypes";
 import { useGetVihiclesQuery } from "../../features/api/apiSlice";
 import { CardSkeleton } from "../Loaders";
+import { useNavigate } from "react-router-dom";
+
+const mazdaModels = [
+  "Mazda CX-5",
+  "Mazda CX-60",
+  "Mazda CX-80",
+  "Mazda CX-30",
+  "Mazda CX-50",
+  "Mazda 3",
+  "Mazda Demio",
+  "Mazda Axela",
+];
 
 const Portifolio: React.FC = () => {
+  const navigate = useNavigate();
   const { data, error, isLoading } = useGetVihiclesQuery({ page: 1 });
 
   var errorMsg = "";
@@ -17,55 +30,77 @@ const Portifolio: React.FC = () => {
     }
   }
 
+  const searchModel = (model: string) => {
+    navigate({
+      pathname: "/cars",
+      search: `?car_name=${encodeURIComponent(model)}&car_type=&transmission_type=&min_price=&max_price=`,
+    });
+  };
+
   return (
-    <section className=" relative  py-24 max-w-7xl lg:mx-auto px-4 flex items-center justify-center overflow-hidden">
-      <div className="flex flex-col items-center justify-center gap-4   w-full mx-auto  ">
-        <p className="text-center font-bold text-primary">Choose Your Ride</p>
-        <h2 className="text-3xl text-gray-950 font-bold g:text-5xl">
-          Explore Our Rides By Type
+    <section className="relative py-24 max-w-7xl lg:mx-auto px-4 flex items-center justify-center overflow-hidden">
+      <div className="flex flex-col items-center justify-center gap-4 w-full mx-auto">
+        <p className="text-center font-bold text-primary">Mazda collection</p>
+        <h2 className="text-3xl text-gray-950 font-bold text-center">
+          Discover the Latest Mazda Models
         </h2>
-        {/* list of available car types  */}
-        <CarTypes />
-        <div className="mt-32">
-          <p className="text-center font-bold text-primary mb-12">Featured</p>
-          {error && !isLoading && (
-            <div
-              className=" flex items-center justify-center  text-center  mt-16 mx-auto w-full 
-            "
+        <p className="max-w-2xl text-center text-sm leading-6 text-gray-600">
+          Explore popular Mazda SUVs, sedans and hatchbacks. Select a model to
+          check matching vehicles currently listed for hire.
+        </p>
+        <div className="flex w-full flex-wrap justify-center gap-3 py-5">
+          {mazdaModels.map((model) => (
+            <button
+              key={model}
+              type="button"
+              onClick={() => searchModel(model)}
+              className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-800 transition hover:border-primary hover:bg-primary hover:text-white"
             >
-              <div> {errorMsg}</div>
+              {model}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-12 w-full">
+          <p className="mb-5 text-center font-bold text-primary">Browse by body style</p>
+          <CarTypes />
+        </div>
+
+        <div className="mt-20 w-full">
+          <p className="mb-3 text-center font-bold text-primary">Available now</p>
+          <h3 className="mb-10 text-center text-2xl font-bold text-gray-950">
+            Featured vehicles
+          </h3>
+          {error && !isLoading && (
+            <div className="mt-8 flex w-full items-center justify-center text-center">
+              <div>{errorMsg}</div>
             </div>
           )}
-        </div>
-        <div className="  mx-auto grid grid-cols-1  gap-8 sm:grid-cols-2 md:grid-cols-4     max-w-7xl w-full overflow-hidden  ">
-          <>
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 overflow-hidden sm:grid-cols-2 md:grid-cols-4">
             {isLoading && <CardSkeleton skeletonList={4} />}
-            {data &&
-              data[0]?.data.slice(0, 4).map((vihicle: CarProps) => {
-                return (
-                  <>
-                    <SingleRide
-                      _id={vihicle._id}
-                      key={vihicle._id}
-                      description={vihicle.description}
-                      features={vihicle.features}
-                      vihicle_images={vihicle.vihicle_images}
-                      vihicle_type={vihicle.vihicle_type}
-                      vihicle_name={vihicle.vihicle_name}
-                      transmission_type={vihicle.transmission_type}
-                      badge={vihicle.badge}
-                      hire_price={vihicle.hire_price}
-                      no_of_passengers={vihicle.no_of_passengers}
-                      fuel_consumption={vihicle.fuel_consumption}
-                    />
-                  </>
-                );
-              })}{" "}
-          </>
+            {data?.[0]?.data.slice(0, 4).map((vehicle: CarProps) => (
+              <SingleRide
+                _id={vehicle._id}
+                key={vehicle._id}
+                description={vehicle.description}
+                features={vehicle.features}
+                vihicle_images={vehicle.vihicle_images}
+                vihicle_type={vehicle.vihicle_type}
+                vihicle_name={vehicle.vihicle_name}
+                transmission_type={vehicle.transmission_type}
+                badge={vehicle.badge}
+                hire_price={vehicle.hire_price}
+                no_of_passengers={vehicle.no_of_passengers}
+                fuel_consumption={vehicle.fuel_consumption}
+              />
+            ))}
+          </div>
+          {!isLoading && !error && !data?.[0]?.data?.length && (
+            <p className="mx-auto text-center text-sm text-gray-600">
+              No vehicles have been listed yet. Check back soon for new arrivals.
+            </p>
+          )}
         </div>
-        {data?.length < 1 && (
-          <p className="mx-auto text-center">There are no vihicles</p>
-        )}
       </div>
     </section>
   );
