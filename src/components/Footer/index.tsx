@@ -93,7 +93,7 @@ const Footer = () => {
       <hr className="my-12 bg-black w-full "></hr>
 
       <div className="pb-32">
-        <p>A Product of devnabibia.tech </p>
+        <p className="text-sm text-zinc-600">Car Hire is a product of <span className="font-semibold text-zinc-900">Nabibia Systems</span>.</p>
       </div>
     </section>
   );
