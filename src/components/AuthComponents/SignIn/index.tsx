@@ -118,6 +118,7 @@ const SignIn = () => {
           </button>
         </Form>
       </Formik>
+      <p className="mt-6 text-center text-xs text-gray-500">A product of <span className="font-semibold text-gray-700">Nabibia Systems</span>.</p>
     </div>
   );
 };
